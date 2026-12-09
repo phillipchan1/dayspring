@@ -38,6 +38,14 @@ export interface AttachmentPhotoMeta {
   height?: number
   /** Dominant color (#rrggbb) for the matte + loading wash + tinted shadow. */
   color?: string
+  /** A video's length in seconds. Absent on a photo. */
+  duration?: number
+  /**
+   * A video's poster: the `<hash>.<ext>` of an ordinary photo that stands for it
+   * wherever photos are drawn. Absent on a photo, and on a video whose device
+   * could not draw a frame.
+   */
+  poster?: string
 }
 
 /** Mono subtitle under a photo — weekday, date, and time in the user's locale. */

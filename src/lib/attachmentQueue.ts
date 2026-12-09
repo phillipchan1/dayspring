@@ -1,4 +1,4 @@
-// Photo uploads that outlive their network.
+// Photo and video uploads that outlive their network.
 //
 // Adding a photo used to be all-or-nothing: the editor inserted a pending
 // placeholder, awaited the upload, and on ANY failure deleted the placeholder
@@ -18,14 +18,15 @@
 // Only a file the server will never accept is dropped, and then the caller
 // removes the placeholder as before.
 
-import { uploadImageAttachment, formatAttachmentMarkdown } from './attachments'
+import { uploadAttachment, formatAttachmentMarkdown, PermanentUploadError } from './attachments'
 import { PENDING_ATTACHMENT_REF_RE } from './attachments'
 import type { AttachmentPhotoMeta } from './attachmentCaption'
 import * as cache from './db'
 import { rewriteEntryBodies } from './repo'
 import { classifySyncError, describeSyncError, MAX_SYNC_ATTEMPTS } from './syncError'
 import { readPhotoExif } from './exif'
-import { setArrivalStage } from './photoArrival'
+import { setArrivalPicture, setArrivalStage } from './photoArrival'
+import { videoMimeForExt } from './media'
 
 export interface UploadedRef {
   hash: string
@@ -108,12 +109,18 @@ export async function uploadOrQueue(
   })()
   if (exif.gps) void seedExifIntoPendingEntry(pendingId, exif.gps, exif.takenAt)
   try {
-    const { hash, ext: uploadedExt } = await uploadImageAttachment(null, file, metaWithExif, () =>
-      setArrivalStage(pendingId, 'sending'),
+    const { hash, ext: uploadedExt } = await uploadAttachment(
+      null,
+      file,
+      metaWithExif,
+      () => setArrivalStage(pendingId, 'sending'),
+      (poster) => setArrivalPicture(pendingId, poster),
     )
     return { hash, ext: uploadedExt }
   } catch (e) {
-    if (classifySyncError(e) === 'permanent') throw e
+    // A clip over the limits is not a network problem: parking it would only
+    // retry a refusal. Anything else that looks permanent is the same.
+    if (e instanceof PermanentUploadError || classifySyncError(e) === 'permanent') throw e
     await queueUpload(pendingId, ownerId, file, ext, alt, metaWithExif)
     setArrivalStage(pendingId, 'held')
     return null
@@ -149,9 +156,9 @@ export async function drainPendingUploads(): Promise<void> {
     if (row.quarantined) continue
     try {
       const file = new File([row.blob], `queued.${row.ext}`, {
-        type: row.blob.type || `image/${row.ext}`,
+        type: row.blob.type || videoMimeForExt(row.ext) || `image/${row.ext}`,
       })
-      const { hash, ext } = await uploadImageAttachment(null,
+      const { hash, ext } = await uploadAttachment(null,
         file,
         row.meta as AttachmentPhotoMeta | undefined,
       )

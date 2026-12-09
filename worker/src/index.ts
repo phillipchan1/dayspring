@@ -45,6 +45,7 @@ import {
   deleteOwnedR2Objects,
   hashFromStorageKey,
   MAX_UPLOAD_BYTES,
+  parseByteRange,
   ownerStorageKey,
   sha256Hex,
   signR2Url,
@@ -519,12 +520,36 @@ async function serveR2Object(c: WorkerContext): Promise<Response> {
   if (!bucket) return json({ error: 'storage not configured' }, 501, cors)
 
   if (c.req.method === 'GET') {
+    const wanted = c.req.header('range')
+    const headers = new Headers(cors)
+    headers.set('accept-ranges', 'bytes')
+    headers.set('cache-control', 'private, max-age=3600')
+
+    if (wanted) {
+      // A player asks for the bytes it needs (WebKit refuses to play a clip
+      // from a server that will not answer a range). Size first, then the slice.
+      const head = await bucket.head(key)
+      if (!head) return json({ error: 'not found' }, 404, cors)
+      const range = parseByteRange(wanted, head.size)
+      if (range === 'unsatisfiable') {
+        headers.set('content-range', `bytes */${head.size}`)
+        return new Response(null, { status: 416, headers })
+      }
+      if (range) {
+        const part = await bucket.get(key, { range })
+        if (!part) return json({ error: 'not found' }, 404, cors)
+        headers.set('content-type', part.httpMetadata?.contentType || 'application/octet-stream')
+        headers.set('etag', part.httpEtag)
+        headers.set('content-length', String(range.length))
+        headers.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${head.size}`)
+        return new Response(part.body, { status: 206, headers })
+      }
+    }
+
     const obj = await bucket.get(key)
     if (!obj) return json({ error: 'not found' }, 404, cors)
-    const headers = new Headers(cors)
     headers.set('content-type', obj.httpMetadata?.contentType || 'application/octet-stream')
     headers.set('etag', obj.httpEtag)
-    headers.set('cache-control', 'private, max-age=3600')
     headers.set('content-length', String(obj.size))
     return new Response(obj.body, { status: 200, headers })
   }

@@ -405,7 +405,7 @@ export function ImageContextMenu({
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           className="command-popover__file-input"
           onChange={(e) => {
             const file = e.target.files?.[0]

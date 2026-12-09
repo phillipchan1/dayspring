@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cleanCaption } from '@/lib/photoSet'
+import { attachmentOwnerId, resolveVideoUrl } from '@/lib/attachments'
+import { VideoMark } from './VideoMark'
 import { pageDragOffset, settleDurationMs, settlePage, SETTLE_MS } from '@/hooks/usePagedSwipe'
 import { prefersReducedMotion } from '@/hooks/usePresence'
 import { axisOf, commits, speedAtRelease } from '@/hooks/useSwipeToDismiss'
@@ -30,6 +32,47 @@ export interface ViewerPhoto {
   takenAt?: string | undefined
   /** Dominant colour, washed behind the photo. */
   color?: string | undefined
+  /**
+   * Present when this is a clip. `url` is then its poster, drawn as a photo
+   * until the play button is pressed; the clip itself is only fetched to play.
+   */
+  video?: { hash: string; ext: string; duration?: number | undefined } | undefined
+}
+
+/**
+ * The signed URL a clip plays from, resolved while its slide is the one on
+ * show, so that pressing play can start it in the same gesture (a player that
+ * has to wait for a network round trip is refused sound on iOS).
+ */
+export type ResolveVideo = (video: NonNullable<ViewerPhoto['video']>) => Promise<string | null>
+
+const resolveStoredVideo: ResolveVideo = async (video) => {
+  const ownerId = await attachmentOwnerId()
+  return ownerId ? resolveVideoUrl(null, ownerId, video.hash, video.ext) : null
+}
+
+function useVideoSrc(
+  video: ViewerPhoto['video'],
+  active: boolean,
+  resolve: ResolveVideo,
+): string | null {
+  const [src, setSrc] = useState<{ key: string; url: string } | null>(null)
+  const key = video ? `${video.hash}.${video.ext}` : null
+  useEffect(() => {
+    if (!active || !video || !key) return
+    let alive = true
+    void resolve(video)
+      .then((url) => {
+        if (alive && url) setSrc({ key, url })
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+    // The key names the clip; the object it came in is rebuilt every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, key])
+  return src && src.key === key ? src.url : null
 }
 
 interface Props {
@@ -44,6 +87,8 @@ interface Props {
   onCaption?: (index: number, caption: string) => void
   /** Open with the caption field ready — a pass through the set, one Return each. */
   captioning?: boolean
+  /** Where a clip plays from. Storage's signed URL unless a harness says otherwise. */
+  resolveVideo?: ResolveVideo
 }
 
 /** A pull down past this (after projection) closes the viewer. */
@@ -101,7 +146,15 @@ type Gesture =
  * While writing it is also where captions are typed: Return keeps the caption
  * and goes to the next photo, so a set of five is five sentences and no menus.
  */
-export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captioning = false }: Props) {
+export function PhotoViewer({
+  photos,
+  index,
+  onIndex,
+  onClose,
+  onCaption,
+  captioning = false,
+  resolveVideo = resolveStoredVideo,
+}: Props) {
   const count = photos.length
   const at = Math.min(Math.max(index, 0), Math.max(count - 1, 0))
   const photo = photos[at]
@@ -111,6 +164,12 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
   /** Wraps the frame; only the opening zoom touches its style, never React. */
   const flipRef = useRef<HTMLDivElement>(null)
   const captionRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  /** The clip that has been asked to play, by key. */
+  const [playing, setPlaying] = useState<string | null>(null)
+  /** The clip this device could not decode. */
+  const [unplayable, setUnplayable] = useState<string | null>(null)
+  const videoSrc = useVideoSrc(photo?.video, Boolean(photo?.video), resolveVideo)
   const [draft, setDraft] = useState(photo?.caption ?? '')
   const draftRef = useRef(draft)
   draftRef.current = draft
@@ -137,10 +196,13 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, photo?.key])
 
-  // A new photo starts fitted.
+  // A new photo starts fitted — and a clip starts still: it plays when it is
+  // asked to, never because it was swiped to.
   useEffect(() => {
     zoomRef.current = FIT
     setZoomState(FIT)
+    setPlaying(null)
+    setUnplayable(null)
   }, [at])
 
   useEffect(() => {
@@ -214,7 +276,16 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
       if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         e.stopPropagation()
-        if (!e.repeat) dismiss('fade')
+        if (e.repeat) return
+        // On a clip, Space is the player's: play, then pause and play. Esc
+        // closes it, as it does everything else.
+        if (photo?.video) {
+          const player = videoRef.current
+          if (player) void (player.paused ? player.play() : player.pause())
+          else if (videoSrc) setPlaying(photo.key)
+          return
+        }
+        dismiss('fade')
         return
       }
       // The arrows are the viewer's while it is open. Stopped here, in capture,
@@ -232,7 +303,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [at, dismiss, go, keep])
+  }, [at, dismiss, go, keep, photo, videoSrc])
 
   // ── Measuring ──
 
@@ -581,7 +652,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
       className="photo-viewer"
       role="dialog"
       aria-modal="true"
-      aria-label={count > 1 ? `Photo ${at + 1} of ${count}` : 'Photo'}
+      aria-label={`${photo.video ? 'Video' : 'Photo'}${count > 1 ? ` ${at + 1} of ${count}` : ''}`}
       tabIndex={-1}
       data-closing={closing ?? undefined}
       data-tracking={tracking || undefined}
@@ -650,11 +721,52 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
                       <img
                         className="photo-viewer__img"
                         src={p.url}
-                        alt={p.caption || 'Photo'}
+                        alt={p.caption || (p.video ? 'Video' : 'Photo')}
                         draggable={false}
                       />
                     ) : (
-                      <div className="photo-viewer__waiting" aria-label="Photo still loading" />
+                      <div
+                        className="photo-viewer__waiting"
+                        aria-label={p.video ? 'Video still loading' : 'Photo still loading'}
+                      />
+                    )}
+                    {i === at && p.video && playing === p.key && videoSrc ? (
+                      // Only the slide on show ever holds a player, so a clip
+                      // swiped away from stops with its slide. It sits over its
+                      // own poster, same size, and takes its own presses: the
+                      // native controls need them, and a press on a playing
+                      // clip is not a swipe.
+                      <div
+                        className="photo-viewer__player"
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        <video
+                          ref={videoRef}
+                          className="photo-viewer__video"
+                          src={videoSrc}
+                          poster={p.url ?? undefined}
+                          controls
+                          autoPlay
+                          playsInline
+                          preload="auto"
+                          onError={() => setUnplayable(p.key)}
+                        />
+                      </div>
+                    ) : (
+                      i === at &&
+                      p.video && (
+                        <button
+                          type="button"
+                          className="photo-viewer__play"
+                          aria-label="Play video"
+                          disabled={!videoSrc}
+                          onClick={() => setPlaying(p.key)}
+                        >
+                          <svg viewBox="0 0 24 24" focusable="false" aria-hidden>
+                            <path d="M9 6.8v10.4a.6.6 0 0 0 .9.5l8.4-5.2a.6.6 0 0 0 0-1L9.9 6.3a.6.6 0 0 0-.9.5z" />
+                          </svg>
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
@@ -717,6 +829,11 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
           photo.caption && <p className="photo-viewer__caption">{photo.caption}</p>
         )}
         {meta && <p className="photo-viewer__meta">{meta}</p>}
+        {photo.video && unplayable === photo.key && (
+          <p className="photo-viewer__note" role="status">
+            This video can’t be played on this device.
+          </p>
+        )}
         {count > 1 && (
           <div className="photo-viewer__thumbs" role="tablist" aria-label="Photos in this set">
             {photos.map((p, i) => (
@@ -724,13 +841,14 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onCaption, captio
                 key={`${p.key}:${i}`}
                 type="button"
                 role="tab"
-                className="photo-viewer__thumb"
+                className={p.video ? 'photo-viewer__thumb has-video-mark' : 'photo-viewer__thumb'}
                 aria-selected={i === at}
-                aria-label={`Photo ${i + 1}`}
+                aria-label={`${p.video ? 'Video' : 'Photo'} ${i + 1}`}
                 style={p.color ? { backgroundColor: p.color } : undefined}
                 onClick={() => go(i)}
               >
                 {p.url && <img src={p.url} alt="" draggable={false} />}
+                {p.video && <VideoMark small />}
               </button>
             ))}
           </div>

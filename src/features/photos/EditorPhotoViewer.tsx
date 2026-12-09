@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { isMeaningfulCaption } from '@/lib/attachmentCaption'
-import { PhotoViewer, type ViewerPhoto } from './PhotoViewer'
+import { isVideoExt } from '@/lib/media'
+import { PhotoViewer, type ResolveVideo, type ViewerPhoto } from './PhotoViewer'
 import { refKey, useResolvedRefs } from './useResolvedRefs'
 import type { ViewerSession } from './viewerSession'
 
@@ -9,6 +10,7 @@ interface Props {
   onIndex: (index: number) => void
   onCaption: (index: number, caption: string) => void
   onClose: () => void
+  resolveVideo?: ResolveVideo
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * same cache the editor's own photo blocks use, so a photo already on the page
  * is already here.
  */
-export function EditorPhotoViewer({ session, onIndex, onCaption, onClose }: Props) {
+export function EditorPhotoViewer({ session, onIndex, onCaption, onClose, resolveVideo }: Props) {
   const resolved = useResolvedRefs(session.refs)
 
   const photos = useMemo<ViewerPhoto[]>(
@@ -31,6 +33,10 @@ export function EditorPhotoViewer({ session, onIndex, onCaption, onClose }: Prop
           caption: isMeaningfulCaption(ref.alt) ? ref.alt.trim() : '',
           takenAt: hit?.meta?.takenAt,
           color: hit?.meta?.color,
+          video:
+            ref.hash && ref.ext && isVideoExt(ref.ext)
+              ? { hash: ref.hash, ext: ref.ext, duration: hit?.meta?.duration }
+              : undefined,
         }
       }),
     [session.refs, resolved],
@@ -44,6 +50,7 @@ export function EditorPhotoViewer({ session, onIndex, onCaption, onClose }: Prop
       onCaption={onCaption}
       onClose={onClose}
       captioning={session.captioning}
+      {...(resolveVideo ? { resolveVideo } : {})}
     />
   )
 }

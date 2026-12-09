@@ -9,7 +9,8 @@ export const API_SECURITY = {
 export const API_CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
-    'authorization, content-type, cookie, x-dayspring-token',
+    'authorization, content-type, cookie, range, x-dayspring-token',
+  'Access-Control-Expose-Headers': 'accept-ranges, content-length, content-range',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   ...API_SECURITY,
 }

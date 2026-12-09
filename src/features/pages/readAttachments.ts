@@ -9,6 +9,8 @@ import {
   type ImageSize,
 } from '@/lib/attachments'
 import { mountPhotoRows, type PhotoRowsHandle } from '@/lib/photoRowsDom'
+import { isVideoExt } from '@/lib/media'
+import { addVideoMark } from '@/features/photos/videoMarkDom'
 import { formatPhotoSetLine, photoRatio } from '@/lib/photoSet'
 const ATTACHMENT_URL_RE =
   /^attachment:([a-f0-9]{64})\.([a-z0-9]+)(?:\?size=([smf]))?$/
@@ -29,6 +31,8 @@ export interface ReadLookPhoto {
   caption: string
   takenAt?: string | undefined
   color?: string | undefined
+  /** Present when the photo is a clip: the viewer plays it (features/photos/PhotoViewer). */
+  video?: { hash: string; ext: string; duration?: number | undefined } | undefined
 }
 
 export interface ReadAttachmentOptions {
@@ -161,7 +165,7 @@ function hydratePhotoSet(
   rows.className = 'pg-read1__photoset-rows'
   figure.append(rows)
 
-  const tiles = photos.map(({ img }) => {
+  const tiles = photos.map(({ img, ext }) => {
     const alt = img.getAttribute('alt')?.trim() ?? ''
     const caption = isMeaningfulCaption(alt) ? alt : null
     const tile = doc.createElement('span')
@@ -169,7 +173,7 @@ function hydratePhotoSet(
     tile.dataset.loading = 'true'
     img.removeAttribute('src')
     img.className = 'pg-read1__photoset-img'
-    img.alt = caption ?? 'Photo'
+    img.alt = caption ?? (isVideoExt(ext) ? 'Video' : 'Photo')
     img.loading = 'lazy'
     img.draggable = false
     tile.append(img)
@@ -187,7 +191,8 @@ function hydratePhotoSet(
   const look: ReadLookPhoto[] = photos.map(({ img, hash, ext }) => ({
     key: `${hash}.${ext}`,
     url: null,
-    caption: img.alt === 'Photo' ? '' : img.alt,
+    caption: img.alt === 'Photo' || img.alt === 'Video' ? '' : img.alt,
+    ...(isVideoExt(ext) ? { video: { hash, ext } } : {}),
   }))
   if (onLook) {
     tiles.forEach((tile, i) =>
@@ -222,14 +227,23 @@ function hydratePhotoSet(
     results.forEach(({ url, meta }, i) => {
       const tile = tiles[i]!
       const img = photos[i]!.img
-      look[i] = { ...look[i]!, url, takenAt: meta?.takenAt, color: meta?.color }
+      const clip = look[i]!.video
+      look[i] = {
+        ...look[i]!,
+        url,
+        takenAt: meta?.takenAt,
+        color: meta?.color,
+        ...(clip ? { video: { ...clip, duration: meta?.duration } } : {}),
+      }
       if (meta?.color) tile.style.backgroundColor = meta.color
+      if (clip) addVideoMark(tile, meta?.duration, 'small')
       const settle = (state: 'ready' | 'error') => {
         if (!isAlive()) return
         delete tile.dataset.loading
         tile.dataset[state] = 'true'
       }
-      if (!url) return settle('error')
+      // A clip with no poster is a clip all the same: its mark stands on a dark tile.
+      if (!url) return settle(clip ? 'ready' : 'error')
       img.addEventListener('load', () => settle('ready'), { once: true })
       img.addEventListener('error', () => settle('error'), { once: true })
       img.src = url
@@ -332,9 +346,16 @@ export function hydrateReadAttachments(
     const isFirstPhoto = firstPhoto
     firstPhoto = false
 
-    const look: ReadLookPhoto = { key: `${hash}.${ext}`, url: null, caption: caption ?? '' }
+    const clip = isVideoExt(ext)
+    const look: ReadLookPhoto = {
+      key: `${hash}.${ext}`,
+      url: null,
+      caption: caption ?? '',
+      ...(clip ? { video: { hash, ext } } : {}),
+    }
     const onLook = options.onLook
-    if (onLook) makeLookable(media, caption ?? 'Photo', () => onLook([look], 0))
+    if (clip) img.alt = caption ?? 'Video'
+    if (onLook) makeLookable(media, caption ?? (clip ? 'Video' : 'Photo'), () => onLook([look], 0))
 
     void resolve(hash!, ext!)
       .then(({ url, meta }) => {
@@ -343,6 +364,12 @@ export function hydrateReadAttachments(
         look.url = url
         look.takenAt = meta?.takenAt
         look.color = meta?.color
+        if (clip) {
+          look.video = { hash, ext, duration: meta?.duration }
+          // On top of the poster, and on a dark ground when there is none.
+          addVideoMark(media, meta?.duration)
+          if (!meta?.color) media.style.backgroundColor = '#1b1713'
+        }
         if (meta?.color) {
           figure.style.setProperty('--photo-tint', meta.color)
           media.style.backgroundColor = meta.color
@@ -373,7 +400,13 @@ export function hydrateReadAttachments(
 
         if (!url) {
           delete figure.dataset.loading
-          figure.dataset.error = 'true'
+          if (clip) {
+            // No poster could be drawn on the device that added it. The clip is
+            // still there to play: a tile with its mark, not a broken photo.
+            figure.dataset.ready = 'true'
+            if (!meta?.width) media.style.aspectRatio = '16 / 9'
+            img.remove()
+          } else figure.dataset.error = 'true'
           return
         }
 
@@ -405,6 +438,7 @@ export function hydrateReadAttachments(
         if (!alive || !figure.isConnected) return
         delete figure.dataset.loading
         figure.dataset.error = 'true'
+        if (clip) addVideoMark(media)
       })
   }
 

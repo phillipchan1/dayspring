@@ -5,6 +5,7 @@ import {
   beginArrivals,
   dropArrival,
   resetArrivalsForTest,
+  setArrivalPicture,
   setArrivalStage,
   settleArrival,
   settledPhoto,
@@ -79,5 +80,37 @@ describe('settling', () => {
     stop()
     setArrivalStage('a', 'sending')
     expect(heard).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a clip on its way in', () => {
+  const clip = () => new File([new Uint8Array(4)], 'IMG_1.MOV', { type: 'video/quicktime' })
+
+  it('is not drawn as a picture: a clip loaded into an <img> is a broken photo', () => {
+    beginArrivals([{ id: 'v', file: clip() }])
+    expect(arrivalOf('v')!.url).toBeNull()
+  })
+
+  it('shows its poster the moment the clip has been read', () => {
+    beginArrivals([{ id: 'v', file: clip() }])
+    const heard = vi.fn()
+    subscribeArrivals(heard)
+    setArrivalPicture('v', new Blob(['jpeg'], { type: 'image/jpeg' }))
+    expect(arrivalOf('v')!.url).toMatch(/^blob:local-/)
+    expect(heard).toHaveBeenCalled()
+  })
+
+  it('keeps the poster under the saved clip’s key, so the page does not ask for it back', () => {
+    beginArrivals([{ id: 'v', file: clip() }])
+    setArrivalPicture('v', new Blob(['jpeg'], { type: 'image/jpeg' }))
+    const url = arrivalOf('v')!.url
+    settleArrival('v', 'hash-v.mov')
+    expect(settledPhoto('hash-v.mov')?.url).toBe(url)
+  })
+
+  it('has nothing to keep if no frame could be drawn', () => {
+    beginArrivals([{ id: 'v', file: clip() }])
+    settleArrival('v', 'hash-v.mov')
+    expect(settledPhoto('hash-v.mov')).toBeUndefined()
   })
 })

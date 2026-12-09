@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { attachmentOwnerId, resolveAttachmentDisplayUrl } from '@/lib/attachments'
 import { usePhotoLooks } from '@/lib/photoLooks'
 import { PHOTO_ROW_GAP, photoRatio } from '@/lib/photoSet'
+import { isVideoExt } from '@/lib/media'
+import { VideoMark } from '@/features/photos/VideoMark'
 import type { PagePhoto } from './pagePhotos'
 
 const UNKNOWN_RATIO = 4 / 3
@@ -44,7 +46,7 @@ export function PhotoStrip({
         return (
           <span
             key={`${p.hash}-${i}`}
-            className="pg-photo"
+            className={isVideoExt(p.ext) ? 'pg-photo has-video-mark' : 'pg-photo'}
             style={{ width: Math.floor(ratios[i]! * height), height, background: color ?? undefined }}
           >
             {url ? (
@@ -62,6 +64,7 @@ export function PhotoStrip({
                 }}
               />
             ) : null}
+            {isVideoExt(p.ext) && <VideoMark small />}
           </span>
         )
       })}

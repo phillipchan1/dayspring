@@ -4,6 +4,8 @@
 // a right-click or a long-press its options. A photo still being saved is drawn from the file in hand,
 // pale, and comes into colour as it goes (lib/photoArrival.ts).
 
+import { addVideoMark } from '@/features/photos/videoMarkDom'
+import { isVideoExt } from '@/lib/media'
 import {
   Decoration,
   EditorView,
@@ -245,6 +247,8 @@ class AttachmentImageWidget extends WidgetType {
     readonly width: number | undefined,
     readonly height: number | undefined,
     readonly color: string | undefined,
+    /** A video's length in seconds. */
+    readonly duration: number | undefined = undefined,
   ) {
     super()
   }
@@ -252,6 +256,7 @@ class AttachmentImageWidget extends WidgetType {
   eq(other: AttachmentImageWidget): boolean {
     return (
       other.cacheKey === this.cacheKey &&
+      other.duration === this.duration &&
       other.resolvedUrl === this.resolvedUrl &&
       other.caption === this.caption &&
       other.metaLine === this.metaLine &&
@@ -270,6 +275,8 @@ class AttachmentImageWidget extends WidgetType {
     // are the platform's own (click to look, right-click for options).
     wrap.draggable = true
     wrap.dataset.attachmentKey = this.cacheKey
+    const video = isVideoExt(this.cacheKey.split('.').pop())
+    if (video) wrap.classList.add('cm-attachment--video')
 
     // Dominant color tints the drop shadow and backs the media box so the photo
     // feels woven into the page (and the loading wash matches).
@@ -302,7 +309,6 @@ class AttachmentImageWidget extends WidgetType {
       frame.style.width = sizedPhotoWidth(this.size, this.width, this.height)
     }
     frame.append(media)
-
     const url = this.resolvedUrl
     if (url) {
       // Saved a moment ago from this very file: finish coming into colour
@@ -313,7 +319,7 @@ class AttachmentImageWidget extends WidgetType {
       }
       const img = document.createElement('img')
       img.src = url
-      img.alt = this.caption ?? 'Photo'
+      img.alt = this.caption ?? (video ? 'Video' : 'Photo')
       img.className = 'cm-attachment__img'
       img.loading = 'lazy'
       img.draggable = false
@@ -324,10 +330,10 @@ class AttachmentImageWidget extends WidgetType {
       chrome.setAttribute('aria-hidden', 'true')
       const label = document.createElement('span')
       label.className = 'cm-attachment__chrome-label'
-      label.textContent = 'photo'
+      label.textContent = video ? 'video' : 'photo'
       const hint = document.createElement('span')
       hint.className = 'cm-attachment__chrome-hint'
-      hint.textContent = 'look'
+      hint.textContent = video ? 'play' : 'look'
       chrome.append(label, hint)
       media.append(chrome)
     } else {
@@ -338,6 +344,10 @@ class AttachmentImageWidget extends WidgetType {
       if (this.color) ph.style.background = this.color
       media.append(ph)
     }
+    // A clip is its poster with a play mark over it (D-037). Added last, so it
+    // is on top, and whether or not the poster has arrived, so a clip never
+    // reads as a photo that failed to load.
+    if (video) addVideoMark(media, this.duration)
 
     if (this.metaLine && !this.caption) {
       const meta = document.createElement('p')
@@ -465,6 +475,8 @@ interface SetTile {
   /** False while `ratio` is the 4:3 stand-in. */
   known: boolean
   color: string | undefined
+  /** Set when the tile is a video: its poster draws with the play mark. */
+  video?: { duration: number | undefined }
 }
 
 const setHandles = new WeakMap<HTMLElement, PhotoRowsHandle>()
@@ -527,7 +539,8 @@ class PhotoSetWidget extends WidgetType {
           t.caption === mine.caption &&
           t.ratio === mine.ratio &&
           t.known === mine.known &&
-          t.color === mine.color
+          t.color === mine.color &&
+          t.video?.duration === mine.video?.duration
         )
       })
     )
@@ -571,6 +584,7 @@ class PhotoSetWidget extends WidgetType {
         }
         tile.append(img)
       }
+      if (spec.video) addVideoMark(tile, spec.video.duration, 'small')
       if (spec.caption) {
         const cap = document.createElement('span')
         cap.className = 'cm-photoset__caption'
@@ -714,6 +728,7 @@ function buildDecos(text: string): DecorationSet {
         ratio: sized ? photoRatio(meta!.width, meta!.height) : (learned ?? photoRatio()),
         known: sized || learned !== undefined,
         color: meta?.color,
+        ...(isVideoExt(ref.ext) ? { video: { duration: meta?.duration } } : {}),
       }
     })
     matches.push({
@@ -765,6 +780,7 @@ function buildDecos(text: string): DecorationSet {
           meta?.width,
           meta?.height,
           meta?.color,
+          meta?.duration,
         ),
         block: true,
         inclusive: false,

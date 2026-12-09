@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { attachmentOwnerId, resolveAttachmentDisplayUrl } from '@/lib/attachments'
+import { isVideoExt } from '@/lib/media'
+import { VideoMark } from '@/features/photos/VideoMark'
 import type { SpanPhoto } from './extras'
 import { fmtDay } from './Passage'
 
@@ -21,6 +23,7 @@ export function SpanPhotoTile({
   className?: string
 }) {
   const [url, setUrl] = useState<string | null>(null)
+  const video = isVideoExt(photo.ext)
   useEffect(() => {
     let alive = true
     void owner().then((id) => {
@@ -34,8 +37,9 @@ export function SpanPhotoTile({
     }
   }, [photo.hash, photo.ext])
   return (
-    <button type="button" className={className} data-entry-id={photo.entryId} onClick={() => onOpenEntry?.(photo.entryId)} title={fmtDay(photo.date)}>
+    <button type="button" className={video ? `${className} has-video-mark` : className} data-entry-id={photo.entryId} onClick={() => onOpenEntry?.(photo.entryId)} title={fmtDay(photo.date)}>
       {url ? <img src={url} alt={photo.alt} loading="lazy" /> : null}
+      {video && <VideoMark small />}
       <span className="span-photo__date">{fmtDay(photo.date)}</span>
     </button>
   )

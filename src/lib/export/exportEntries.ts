@@ -120,29 +120,50 @@ async function bundleAttachments(
       refs.set(m[2]!, m[3]!)
     }
   }
-  const total = refs.size
-  onProgress?.(0, total)
-  if (total === 0) return
+  if (refs.size === 0) {
+    onProgress?.(0, 0)
+    return
+  }
 
   const { data: { user } } = await sb.auth.getUser()
   const ownerId = user?.id
-  if (!ownerId) return
+  if (!ownerId) {
+    onProgress?.(0, refs.size)
+    return
+  }
 
   // Pull metadata rows in chunks (best-effort; absence just omits capture time).
   const metaByHash = new Map<string, AttachmentPhotoMeta>()
-  const hashes = [...refs.keys()]
-  for (let i = 0; i < hashes.length; i += 200) {
-    const { data } = await sb
-      .from('attachments')
-      .select('hash, metadata')
-      .eq('owner', ownerId)
-      .in('hash', hashes.slice(i, i + 200))
-    for (const row of (data ?? []) as { hash: string; metadata: unknown }[]) {
-      if (row.metadata && typeof row.metadata === 'object') {
-        metaByHash.set(row.hash, row.metadata as AttachmentPhotoMeta)
+  const loadMeta = async (hashes: string[]) => {
+    for (let i = 0; i < hashes.length; i += 200) {
+      const { data } = await sb
+        .from('attachments')
+        .select('hash, metadata')
+        .eq('owner', ownerId)
+        .in('hash', hashes.slice(i, i + 200))
+      for (const row of (data ?? []) as { hash: string; metadata: unknown }[]) {
+        if (row.metadata && typeof row.metadata === 'object') {
+          metaByHash.set(row.hash, row.metadata as AttachmentPhotoMeta)
+        }
       }
     }
   }
+  await loadMeta([...refs.keys()])
+
+  // A video's poster is a photo of its own that no page names. The backup
+  // carries it, or a restored clip would come back with nothing to draw.
+  const posters: string[] = []
+  for (const meta of [...metaByHash.values()]) {
+    const [posterHash, posterExt] = meta.poster?.split('.') ?? []
+    if (posterHash && posterExt && !refs.has(posterHash)) {
+      refs.set(posterHash, posterExt)
+      posters.push(posterHash)
+    }
+  }
+  if (posters.length > 0) await loadMeta(posters)
+
+  const total = refs.size
+  onProgress?.(0, total)
 
   const folder = zip.folder('attachments')!
   const manifest: Record<string, AttachmentManifestEntry> = {}

@@ -1,0 +1,66 @@
+/* The mark a video wears wherever it is drawn as its poster: a play disc, and
+   how long it runs. It is the only thing that tells a clip from a photo, so it
+   is the same on the page, in the reader, in a card and in the viewer's row.
+   It sits over the picture and never takes a press: the picture's own press
+   (look, open) is what happens. Dark glass on any photo, light or dark. */
+.has-video-mark {
+  position: relative;
+}
+
+.video-mark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.video-mark__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* A fraction of the picture it is on, never smaller than a thumb and never a
+     slab: a lone photo gets the larger disc, a tile in a set a smaller one. */
+  width: clamp(26px, 16%, 52px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(11, 9, 7, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.28);
+}
+
+.video-mark__play svg {
+  width: 46%;
+  height: 46%;
+  fill: #fff;
+  /* The triangle's centre of mass sits left of its box; nudge it back. */
+  transform: translateX(6%);
+}
+
+.video-mark__time {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.45rem;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(11, 9, 7, 0.55);
+  color: #fff;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 0.7rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* A mark on a small print (a card, a thumbnail) is the disc alone. */
+.video-mark--small .video-mark__time {
+  display: none;
+}
+.video-mark--small .video-mark__play {
+  width: clamp(16px, 34%, 26px);
+}

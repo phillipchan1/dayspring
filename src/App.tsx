@@ -9,6 +9,7 @@ import { applyEditorFace } from './lib/settings'
 import { SignIn } from './components/SignIn'
 import { JournalScreen } from './features/journal/JournalScreen'
 import { UpdateToast } from './components/UpdateToast'
+import { MediaNotice } from './components/MediaNotice'
 import { FeedbackWidget } from './components/FeedbackWidget'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppNavigationProvider, useAppNavigation } from './context/AppNavigation'
@@ -115,13 +116,16 @@ export function App() {
   // paywalled, or loading app still hears about a newer build. The poll itself
   // starts at boot in main.tsx; this is only the prompt.
   const toast = <UpdateToast />
+  // The line that says why a video was not kept: a clip can be dropped onto any
+  // editor, so it sits beside the update toast, above every branch.
+  const notice = <MediaNotice />
 
   if (loading) {
-    return <><div className="app-shell"><SurfaceLoader /></div>{toast}</>
+    return <><div className="app-shell"><SurfaceLoader /></div>{toast}{notice}</>
   }
 
   if (left) {
-    return <><div className="app-shell"><SurfaceLoader /></div>{toast}</>
+    return <><div className="app-shell"><SurfaceLoader /></div>{toast}{notice}</>
   }
 
   if (!session) {
@@ -134,6 +138,7 @@ export function App() {
           <GuestApp />
         </AppNavigationProvider>
         {toast}
+        {notice}
       </>
     )
   }
@@ -152,6 +157,7 @@ export function App() {
         </AppNavigationProvider>
       </AppLockGate>
       {toast}
+      {notice}
     </>
   )
 }

@@ -7,6 +7,14 @@
 // Never store expiring signed URLs in entry bodies — resolve them at render time.
 
 import { analyzeImage, makeDisplayVariant, prepareImageForUpload } from './imageCompress'
+import {
+  isVideoExt,
+  isVideoFile,
+  videoExtFor,
+  videoMimeForExt,
+  videoRefusal,
+} from './media'
+import { readVideo } from './videoPoster'
 import { attachmentCacheGet, attachmentCachePut } from './db'
 import { isTauri } from './platform'
 import type { AttachmentPhotoMeta } from './attachmentCaption'
@@ -82,8 +90,9 @@ const IMAGE_EXT_BY_MIME: Record<string, string> = {
   'image/heif': 'heif',
 }
 
-/** Infer a stable file extension from an image upload. */
+/** Infer a stable file extension from a photo or video upload. */
 export function extFromImageFile(file: File): string {
+  if (isVideoFile(file)) return videoExtFor(file)
   const name = file.name
   const dot = name.lastIndexOf('.')
   if (dot >= 0) {
@@ -174,6 +183,93 @@ export async function uploadImageAttachment(
   return { ...result, ext }
 }
 
+/**
+ * Upload whatever was chosen: a photo through the photo path, a video through
+ * the video path. The queue and every picker come through here, so a clip is
+ * kept offline and retried exactly as a photo is.
+ */
+export async function uploadAttachment(
+  client: unknown,
+  file: File,
+  meta?: AttachmentPhotoMeta,
+  onSending?: () => void,
+  /** A video's poster, the moment it is drawn, so the page can show it at once. */
+  onPoster?: (poster: Blob) => void,
+): Promise<EnsureResult & { ext: string }> {
+  return isVideoFile(file)
+    ? uploadVideoAttachment(client, file, meta, onSending, onPoster)
+    : uploadImageAttachment(client, file, meta, onSending)
+}
+
+/**
+ * Upload a short video and the poster that stands for it.
+ *
+ * The poster goes first, as a photo of its own, so a clip that is on its way is
+ * already something the page can draw. The video's metadata row then names it
+ * (`poster`) and says how long the clip runs. A clip the device cannot read is
+ * still kept, without either; it plays wherever it can be decoded.
+ *
+ * @throws when the clip is over the limits (`videoRefusal`), which is a file
+ *   that will never be accepted: the caller takes its placeholder out.
+ */
+export async function uploadVideoAttachment(
+  _client: unknown,
+  file: File,
+  meta?: AttachmentPhotoMeta,
+  onSending?: () => void,
+  onPoster?: (poster: Blob) => void,
+): Promise<EnsureResult & { ext: string }> {
+  const ownerId = await attachmentOwnerId()
+  if (!ownerId) throw new Error('Sign in to add videos')
+  const facts = await readVideo(file)
+  const refusal = videoRefusal({ bytes: file.size, seconds: facts?.duration })
+  if (refusal) throw new PermanentUploadError(refusal)
+  const ext = videoExtFor(file)
+  if (facts?.poster) onPoster?.(facts.poster)
+
+  onSending?.()
+  let poster: string | undefined
+  if (facts?.poster) {
+    try {
+      const posterExt = 'jpg'
+      const { hash: posterHash } = await ensureAttachment(_client, ownerId, facts.poster, posterExt, {
+        width: facts.width,
+        height: facts.height,
+        ...(facts.color ? { color: facts.color } : {}),
+      })
+      poster = `${posterHash}.${posterExt}`
+    } catch (e) {
+      // No poster is better than no clip: the video is the memory.
+      console.warn('[videos] poster upload failed', e)
+    }
+  }
+
+  const fullMeta: AttachmentPhotoMeta = {
+    ...meta,
+    ...(facts ? { width: facts.width, height: facts.height, duration: facts.duration } : {}),
+    ...(facts?.color ? { color: facts.color } : {}),
+    ...(poster ? { poster } : {}),
+  }
+  const result = await ensureAttachment(_client, ownerId, file, ext, fullMeta)
+  // This device already holds the poster; seed the cache under the video's own
+  // key so the page draws it without asking for it back.
+  if (facts?.poster) void cacheDisplayVariant(ownerId, result.hash, ext, facts.poster)
+  return { ...result, ext }
+}
+
+/**
+ * A file this app will never keep: a clip over the limits. It carries the status
+ * storage itself would answer with, so `classifySyncError` reads it as permanent
+ * and the upload is not parked to be retried.
+ */
+export class PermanentUploadError extends Error {
+  readonly status = 413
+  constructor(message: string) {
+    super(message)
+    this.name = 'PermanentUploadError'
+  }
+}
+
 /** Generate + store a display-sized blob locally. Fire-and-forget; failures are
  *  harmless (the network path rebuilds it on demand). */
 async function cacheDisplayVariant(
@@ -206,17 +302,18 @@ export async function ensureAttachment(
 ): Promise<EnsureResult> {
   const hash = await computeSha256(blob)
   const storageKey = `${ownerId}/${hash}.${ext}`
+  const mime = blob.type || videoMimeForExt(ext) || `image/${ext}`
 
   const { signedUrl } = await workersSign({
     action: 'upload',
     storageKey,
     hash,
-    mime: blob.type || `image/${ext}`,
+    mime,
     bytes: blob.size,
   })
   const put = await fetch(signedUrl, {
     method: 'PUT',
-    headers: { 'content-type': blob.type || `image/${ext}` },
+    headers: { 'content-type': mime },
     body: blob,
   })
   if (!put.ok) throw new Error(`Storage upload failed: ${put.status}`)
@@ -228,7 +325,7 @@ export async function ensureAttachment(
           owner: ownerId,
           hash,
           storage_key: storageKey,
-          mime: blob.type || null,
+          mime,
           bytes: blob.size,
           metadata: meta,
         },
@@ -238,7 +335,9 @@ export async function ensureAttachment(
   return { hash, isNew: true }
 }
 
-/** Load stored metadata for a photo (capture time, etc.). */
+const POSTER_REF_RE = /^[a-f0-9]{64}\.[a-z0-9]+$/
+
+/** Load stored metadata for a photo or video (capture time, length, poster, etc.). */
 export async function fetchAttachmentMeta(
   _client: unknown,
   ownerId: string,
@@ -257,6 +356,8 @@ export async function fetchAttachmentMeta(
   if (typeof m.width === 'number') out.width = m.width
   if (typeof m.height === 'number') out.height = m.height
   if (typeof m.color === 'string') out.color = m.color
+  if (typeof m.duration === 'number' && Number.isFinite(m.duration)) out.duration = m.duration
+  if (typeof m.poster === 'string' && POSTER_REF_RE.test(m.poster)) out.poster = m.poster
   return Object.keys(out).length > 0 ? out : null
 }
 
@@ -313,7 +414,23 @@ export async function resolveAttachmentDisplayUrl(
     return url
   }
 
-  const signed = await resolveAttachmentUrl(_client, ownerId, hash, ext, DISPLAY_TRANSFORM)
+  // A video is drawn as its poster, an ordinary photo of its own. Everything
+  // below is the photo path, kept under the video's key so the next draw is
+  // as instant as a photo's.
+  let source = { hash, ext }
+  if (isVideoExt(ext)) {
+    const poster = await posterOf(_client, ownerId, hash)
+    if (!poster) return null
+    source = poster
+  }
+
+  const signed = await resolveAttachmentUrl(
+    _client,
+    ownerId,
+    source.hash,
+    source.ext,
+    DISPLAY_TRANSFORM,
+  )
   if (!signed) return null
 
   try {
@@ -330,6 +447,39 @@ export async function resolveAttachmentDisplayUrl(
     // it directly (no CORS constraint on image display).
     return signed
   }
+}
+
+// A video's poster is named in its metadata row. Remembered once it is known:
+// a video is looked at more than once in a session, and the name never changes.
+const posterNames = new Map<string, { hash: string; ext: string }>()
+
+async function posterOf(
+  client: unknown,
+  ownerId: string,
+  hash: string,
+): Promise<{ hash: string; ext: string } | null> {
+  const known = posterNames.get(hash)
+  if (known) return known
+  const meta = await fetchAttachmentMeta(client, ownerId, hash)
+  const [posterHash, posterExt] = meta?.poster?.split('.') ?? []
+  if (!posterHash || !posterExt) return null
+  const found = { hash: posterHash, ext: posterExt }
+  posterNames.set(hash, found)
+  return found
+}
+
+/**
+ * A video's own bytes, to play. A signed URL straight to storage: a clip is
+ * never pulled into the local cache the way a photo's display render is, and the
+ * player asks for the ranges it needs.
+ */
+export function resolveVideoUrl(
+  client: unknown,
+  ownerId: string,
+  hash: string,
+  ext: string,
+): Promise<string | null> {
+  return resolveAttachmentUrl(client, ownerId, hash, ext)
 }
 
 /**

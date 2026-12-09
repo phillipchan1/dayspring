@@ -22,6 +22,13 @@
 //!
 //! Reply format (both commands), little-endian:
 //!   u32 count, then per item: u32 mime length, mime bytes, u32 length, bytes.
+//!
+//! The photo picker also offers short videos (D-037). A clip comes back as one
+//! more item (`video/mp4`, `video/quicktime`) read from the file PhotosUI
+//! exports, never as NSData. One over the size limit is not sent at all: its
+//! slot holds an item of mime `REFUSED_MIME` whose body is the clip's size in
+//! bytes, in decimal ASCII, and the front end says why (nativeCapture.ts). The
+//! 60 second limit is the front end's, judged once the poster is read.
 
 /// Off iOS, and on devices without a document camera (the simulator).
 pub const UNSUPPORTED: &str = "unsupported";
@@ -48,8 +55,8 @@ pub async fn scan_document_pages() -> Result<tauri::ipc::Response, String> {
   }
 }
 
-/// Pick photos with PHPickerViewController: images only, multi-select, in the
-/// order tapped. `limit` 0 is unlimited. Same reply shape as the scan.
+/// Pick photos and short videos with PHPickerViewController: multi-select, in
+/// the order tapped. `limit` 0 is unlimited. Same reply shape as the scan.
 #[tauri::command]
 pub async fn pick_photos(limit: u32) -> Result<tauri::ipc::Response, String> {
   #[cfg(not(target_os = "ios"))]
@@ -109,6 +116,15 @@ mod imp {
     ("com.compuserve.gif", "image/gif"),
     ("org.webmproject.webp", "image/webp"),
   ];
+
+  /// Keep in step with `VIDEO_MAX_BYTES` in src/lib/media.ts (40 MB): the
+  /// Worker buffers an upload, so a bigger clip is refused here rather than
+  /// copied, sent across the bridge and turned away later.
+  const VIDEO_MAX_BYTES: u64 = 40 * 1024 * 1024;
+
+  /// Mime of the placeholder item standing in for a clip over the limit. Keep
+  /// in step with `REFUSED_MIME` in src/lib/nativeCapture.ts.
+  const REFUSED_MIME: &str = "application/x-dayspring-refused";
 
   /// PHPickerConfigurationAssetRepresentationModeCompatible: HEIC arrives as
   /// JPEG, which the web layer can show and upload.
@@ -439,8 +455,21 @@ mod imp {
       let _: () = msg_send![&*config, setSelectionLimit: selection_limit];
       if let Some(filter_cls) = AnyClass::get(c"PHPickerFilter") {
         let images: *mut AnyObject = msg_send![filter_cls, imagesFilter];
-        if !images.is_null() {
-          let _: () = msg_send![&*config, setFilter: images];
+        let videos: *mut AnyObject = msg_send![filter_cls, videosFilter];
+        // `+anyOfFilters:` is iOS 15; before it the picker stays photos-only.
+        let can_combine: bool = msg_send![filter_cls, respondsToSelector: sel!(anyOfFilters:)];
+        let filter = match AnyClass::get(c"NSArray") {
+          Some(array_cls) if can_combine && !images.is_null() && !videos.is_null() => {
+            let both = [images, videos];
+            let list: *mut AnyObject =
+              msg_send![array_cls, arrayWithObjects: both.as_ptr(), count: both.len()];
+            let any: *mut AnyObject = msg_send![filter_cls, anyOfFilters: list];
+            if any.is_null() { images } else { any }
+          }
+          _ => images,
+        };
+        if !filter.is_null() {
+          let _: () = msg_send![&*config, setFilter: filter];
         }
       }
       if responds(&config, sel!(setPreferredAssetRepresentationMode:)) {
@@ -567,6 +596,12 @@ mod imp {
       return true;
     }
 
+    // A short video: PhotosUI exports it to a temporary file, which is read
+    // inside the handler (it is deleted when the handler returns).
+    if load_video(provider, index, picking) {
+      return true;
+    }
+
     // Nothing the web layer reads as is: decode to a UIImage, send JPEG.
     let Some(image_cls) = AnyClass::get(c"UIImage") else { return false };
     // SAFETY: NSItemProvider; UIImage conforms to NSItemProviderReading.
@@ -588,5 +623,72 @@ mod imp {
       ];
     }
     true
+  }
+
+  /// Ask `provider` for a video, as a file. False when it holds none.
+  fn load_video(provider: *mut AnyObject, index: usize, picking: &Arc<Picking>) -> bool {
+    let ns_type = NSString::from_str("public.movie");
+    // SAFETY: NSItemProvider; the type identifier is an NSString.
+    let has: bool = unsafe { msg_send![provider, hasItemConformingToTypeIdentifier: &*ns_type] };
+    if !has {
+      return false;
+    }
+    let picking = Arc::clone(picking);
+    let block = RcBlock::new(move |url: *mut AnyObject, _error: *mut AnyObject| {
+      let item = autoreleasepool(|_| read_video(url));
+      picking.settle(index, item);
+    });
+    // SAFETY: `-loadFileRepresentationForTypeIdentifier:completionHandler:`
+    // copies the block and calls it once, on a background queue, with an
+    // NSURL to a temporary copy (or nil) and an NSError (or nil). The file is
+    // removed when the handler returns, so `read_video` takes it all here.
+    unsafe {
+      let _progress: *mut AnyObject = msg_send![
+        provider,
+        loadFileRepresentationForTypeIdentifier: &*ns_type,
+        completionHandler: &*block
+      ];
+    }
+    true
+  }
+
+  /// The exported clip, read once, or a refusal item when it is too large.
+  /// Checked by size on disk first, so a refused clip is never read.
+  fn read_video(url: *mut AnyObject) -> Option<(String, Vec<u8>)> {
+    if url.is_null() {
+      return None;
+    }
+    // SAFETY: `url` is a file NSURL; `path` is an autoreleased NSString and
+    // UTF8String is valid while the surrounding pool lives. Copied at once.
+    let path = unsafe {
+      let ns_path: *mut AnyObject = msg_send![url, path];
+      if ns_path.is_null() {
+        return None;
+      }
+      let utf8: *const c_char = msg_send![ns_path, UTF8String];
+      if utf8.is_null() {
+        return None;
+      }
+      CStr::from_ptr(utf8).to_string_lossy().into_owned()
+    };
+    let size = std::fs::metadata(&path).ok()?.len();
+    if size > VIDEO_MAX_BYTES {
+      return Some((REFUSED_MIME.to_string(), size.to_string().into_bytes()));
+    }
+    let bytes = std::fs::read(&path).ok()?;
+    if bytes.is_empty() {
+      return None;
+    }
+    Some((video_mime(&path).to_string(), bytes))
+  }
+
+  /// What the exported file is, by extension: PhotosUI hands back `.mov`
+  /// (QuickTime) or `.mp4`; anything unrecognised is treated as QuickTime.
+  fn video_mime(path: &str) -> &'static str {
+    match path.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
+      Some("mp4") => "video/mp4",
+      Some("m4v") => "video/x-m4v",
+      _ => "video/quicktime",
+    }
   }
 }

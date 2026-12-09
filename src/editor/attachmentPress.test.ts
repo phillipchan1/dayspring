@@ -122,3 +122,60 @@ describe('a photo in the editor', () => {
     expect(presses).toEqual([])
   })
 })
+
+describe('a video in the editor', () => {
+  const CLIP = `${HASH}.mp4`
+  function mountClip(meta: { width?: number; height?: number; duration?: number } | null) {
+    primeAttachmentPreview(CLIP, 'blob:poster', meta)
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: `Before\n\n![Her first steps](attachment:${CLIP})\n\nAfter`,
+        extensions: attachmentImageExtension(() => {}),
+      }),
+      parent: document.body,
+    })
+    mounted.push(view)
+    return view.dom.querySelector('.cm-attachment--interactive') as HTMLElement
+  }
+
+  it('is its poster with a play mark and how long it runs', () => {
+    const clip = mountClip({ width: 1920, height: 1080, duration: 12 })
+    expect(clip.classList.contains('cm-attachment--video')).toBe(true)
+    expect(clip.querySelector('img')!.getAttribute('src')).toBe('blob:poster')
+    expect(clip.querySelector('.video-mark__play')).not.toBeNull()
+    expect(clip.querySelector('.video-mark__time')!.textContent).toBe('0:12')
+  })
+
+  it('says video, not photo, in its hover chrome', () => {
+    const clip = mountClip({ duration: 12 })
+    expect(clip.querySelector('.cm-attachment__chrome-label')!.textContent).toBe('video')
+  })
+
+  it('wears the mark even when its length is not known yet', () => {
+    const clip = mountClip(null)
+    expect(clip.querySelector('.video-mark__play')).not.toBeNull()
+    expect(clip.querySelector('.video-mark__time')).toBeNull()
+  })
+
+  it('does not put the mark on a photo', () => {
+    const { photo } = mount()
+    expect(photo.querySelector('.video-mark')).toBeNull()
+    expect(photo.classList.contains('cm-attachment--video')).toBe(false)
+  })
+
+  it('is looked at with a click, like any photo', () => {
+    primeAttachmentPreview(CLIP, 'blob:poster', { duration: 12 })
+    const presses: ImageMenuPoint[] = []
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: `![](attachment:${CLIP})`,
+        extensions: attachmentImageExtension((_t, point) => presses.push(point)),
+      }),
+      parent: document.body,
+    })
+    mounted.push(view)
+    const clip = view.dom.querySelector('.cm-attachment--interactive') as HTMLElement
+    clip.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    expect(presses).toEqual([expect.objectContaining({ intent: 'look' })])
+  })
+})

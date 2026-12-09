@@ -23,6 +23,46 @@ agenda.
 
 ---
 
+## D-037 — A video is a photo that moves: kept quietly, shown by its poster, never autoplayed
+**2026-12-06** · **Status:** Open (built on alpha; Phil to confirm)
+
+**Decision:** A page can hold a short video (up to **60 seconds and 40 MB**: mp4, m4v, mov,
+webm) the way it holds a photo: the same `![caption](attachment:<hash>.<ext>)` line, only
+the extension says it moves. Nothing else about the text changes, so sets, captions,
+ordering, search and export work as they did. Each video has a **poster**, one frame (the
+first moment past a fade-up; the middle if that is black) stored as an ordinary photo, so
+every surface that draws photos draws a video as its poster with a quiet play mark and its
+length: the editor, a set, the reader, the cards, the Ledger, the prints. **Playing is
+always the writer's act**: open it and press play. Nothing autoplays, loops or plays in a
+list. No AI touches a video: no transcript, no caption, no frame is sent to a model, and
+the Echo, Look for and synthesis do not read it (a caption the writer typed is read like any
+other). Too long or too large is refused with one sentence, never queued to fail later.
+
+**Why:** Some memories are not still: a child's first steps, the sound of a congregation,
+fog going out. A photo is the nearest thing we had, and people were not writing those down.
+It also fits the promise the photos already make: a page holds what the writer chose to
+keep, and *they* look at it later. Everything that makes a photo safe on the wall (private by
+default, nothing inferred, nothing the writer didn't put there) holds for a clip, because a
+clip is a photo with a length. Posters kept it to one code path, not a second wall.
+
+**What would change our mind:** if clips are rare after a season (a handful per heavy user),
+the extra surface isn't earning its keep and uploads close; if writers send clips well past
+the limit, the limit moves, and with it the Worker's buffered upload, which is the reason it
+is 40 MB and not more (see below). If a clip ever needs to be *read by the product*
+(transcribed, searched), that is a new decision with its own D-011 conversation: it would be
+the first time a recording of someone's voice, or of another person, reaches a model.
+
+**Cost accepted:** storage and egress cost real money per clip, where a photo costs almost
+nothing; the limits are what hold that. The Worker buffers an upload in memory to check its
+fingerprint, so there is no big-file or resumable upload and no transcoding: a clip is kept as
+it was shot, and an HEVC clip may not play in a non-Safari browser (it still draws as its
+poster, and plays on the Apple apps). A device that cannot decode a clip keeps it without a
+poster, shown as a dark tile with the mark. Range requests were added to the Worker so
+Safari can play; **that change must be deployed with the app**. The Day One importer still
+skips videos. The iOS native picker still offers photos only (follow-up).
+
+---
+
 ## D-036 — Time is a place, not a trip: Back returns to the period, and says so
 **2026-11-01** · **Status:** Open (built on alpha; Phil to confirm)
 

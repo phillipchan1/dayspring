@@ -5,15 +5,17 @@ import { EditorView, ViewPlugin } from '@codemirror/view'
 import { altFromFile, takenAtFromFile } from '@/lib/attachmentCaption'
 import { attachmentOwnerId, extFromImageFile } from '@/lib/attachments'
 import { uploadOrQueue } from '@/lib/attachmentQueue'
+import { noteUploadRefusal, sayMediaNotice } from '@/lib/mediaNotice'
+import { isVideoFile, videoRefusal } from '@/lib/media'
 import { beginArrivals } from '@/lib/photoArrival'
 import {
   ATTACHMENT_DND_MIME,
-  IMAGE_MAX_BYTES,
-  imageFilesFromClipboard,
-  imageFilesFromDataTransfer,
+  mediaFilesFromClipboard,
+  mediaFilesFromDataTransfer,
   insertBlockPendingAttachmentsAt,
   insertPendingBesideInView,
-  isImageFile,
+  isMediaFile,
+  maxBytesFor,
   moveAttachmentRef,
   placeAttachmentBeside,
   removePendingAttachmentInView,
@@ -32,7 +34,7 @@ function isImageMimeOrUti(type: string): boolean {
   const t = type.toLowerCase()
   if (t.startsWith('image/')) return true
   // iOS drag from Photos uses UTI strings like 'public.jpeg'
-  return /^public\.(heic|heif|jpe?g|png|gif|tiff?|webp)$/.test(t)
+  return /^public\.(heic|heif|jpe?g|png|gif|tiff?|webp)$/.test(t) || isVideoFile({ type: t })
 }
 
 function isFileDrag(dt: DataTransfer): boolean {
@@ -76,7 +78,11 @@ async function uploadFiles(
 ): Promise<void> {
   if (files.length === 0) return
 
-  const valid = files.filter((f) => isImageFile(f) && f.size <= IMAGE_MAX_BYTES)
+  const valid = files.filter((f) => isMediaFile(f) && f.size <= maxBytesFor(f))
+  // A clip that is plainly too big is said so before anything is put on the
+  // page for it; its length, which needs the file read, is said on the way in.
+  const tooBig = files.find((f) => isVideoFile(f) && f.size > maxBytesFor(f))
+  if (tooBig) sayMediaNotice(videoRefusal({ bytes: tooBig.size }))
   if (valid.length === 0) return
 
   const pending = valid.map((file) => ({
@@ -115,6 +121,7 @@ async function uploadFiles(
     } catch (e) {
       // Only reached when the file will never be accepted, so the placeholder is
       // a promise we can't keep.
+      noteUploadRefusal(e)
       console.warn('[images] drop upload rejected', e)
       if (viewAlive(view)) removePendingAttachmentInView(view, item.id)
     }
@@ -404,7 +411,7 @@ export function attachmentDropExtension(): Extension {
           return true
         }
 
-        const files = imageFilesFromDataTransfer(dt)
+        const files = mediaFilesFromDataTransfer(dt)
         if (!files.length) {
           console.warn('[images] drop fired but no image files found in transfer; types:', dtTypes(dt))
           return false
@@ -417,7 +424,7 @@ export function attachmentDropExtension(): Extension {
       paste(event, view) {
         const dt = event.clipboardData
         if (!dt) return false
-        const files = imageFilesFromClipboard(dt)
+        const files = mediaFilesFromClipboard(dt)
         if (!files.length) return false
         event.preventDefault()
         void uploadFiles(view, { kind: 'gap', pos: view.state.selection.main.head }, files)

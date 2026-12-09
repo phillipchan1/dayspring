@@ -131,7 +131,9 @@ import {
   extFromImageFile,
   type ImageSize,
 } from '@/lib/attachments'
-import { IMAGE_MAX_BYTES, isImageFile } from '@/editor/attachmentInsert'
+import { isMediaFile, maxBytesFor } from '@/editor/attachmentInsert'
+import { noteUploadRefusal, sayMediaNotice } from '@/lib/mediaNotice'
+import { isVideoFile, videoRefusal } from '@/lib/media'
 import { altFromFile, takenAtFromFile } from '@/lib/attachmentCaption'
 import { remote } from '@/lib/remote'
 import { CommandToolbar } from '@/editor/CommandToolbar'
@@ -968,7 +970,11 @@ export function JournalScreen({ userEmail, featureFlags }: JournalScreenProps) {
   /** Replace a photo's bytes in place: pending placeholder → upload → swap. */
   const handleReplaceImageFile = useCallback(
     async (target: AttachmentEditTarget, file: File) => {
-      if (!isImageFile(file) || file.size > IMAGE_MAX_BYTES) return
+      if (!isMediaFile(file)) return
+      if (file.size > maxBytesFor(file)) {
+        if (isVideoFile(file)) sayMediaNotice(videoRefusal({ bytes: file.size }))
+        return
+      }
       const pendingId = crypto.randomUUID()
       const alt = altFromFile(file) || target.alt
       const takenAt = takenAtFromFile(file)
@@ -997,6 +1003,7 @@ export function JournalScreen({ userEmail, featureFlags }: JournalScreenProps) {
         // The replacement will never upload. Put the ORIGINAL photo back — this
         // used to remove the placeholder outright, which destroyed a photo that
         // was already safely in storage just because its replacement failed.
+        noteUploadRefusal(e)
         console.warn('[images] replace upload rejected', e)
         // Not settled: the picture in hand is the replacement's, not the original's.
         dropArrival(pendingId)

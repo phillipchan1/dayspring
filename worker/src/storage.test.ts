@@ -3,6 +3,7 @@ import { sessionUser } from './auth.ts'
 import { app } from './index.ts'
 import {
   hashFromStorageKey,
+  parseByteRange,
   sha256Hex,
   signR2Url,
   verifyR2Sig,
@@ -59,11 +60,19 @@ class MemoryR2 {
     return { key, size: buf.byteLength, etag, httpEtag: `"${etag}"` }
   }
 
-  async get(key: string) {
+  async head(key: string) {
+    const obj = this.data.get(key)
+    return obj ? { key, size: obj.buf.byteLength, httpEtag: `"${obj.etag}"` } : null
+  }
+
+  async get(key: string, options?: { range?: { offset: number; length: number } }) {
     const obj = this.data.get(key)
     if (!obj) return null
+    const buf = options?.range
+      ? obj.buf.slice(options.range.offset, options.range.offset + options.range.length)
+      : obj.buf
     return {
-      body: new Blob([obj.buf]).stream(),
+      body: new Blob([buf]).stream(),
       httpMetadata: { contentType: obj.contentType },
       etag: obj.etag,
       httpEtag: `"${obj.etag}"`,
@@ -230,6 +239,75 @@ describe('/api/storage', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('access-control-allow-methods') ?? '').toMatch(/PUT/)
     expect(res.headers.get('access-control-allow-origin')).toBe('*')
+  })
+})
+
+describe('byte ranges (video playback)', () => {
+  it('reads the three shapes of one range', () => {
+    expect(parseByteRange('bytes=0-99', 1000)).toEqual({ offset: 0, length: 100 })
+    expect(parseByteRange('bytes=900-', 1000)).toEqual({ offset: 900, length: 100 })
+    expect(parseByteRange('bytes=-100', 1000)).toEqual({ offset: 900, length: 100 })
+  })
+
+  it('clamps an end past the object, as the RFC says', () => {
+    expect(parseByteRange('bytes=900-5000', 1000)).toEqual({ offset: 900, length: 100 })
+    expect(parseByteRange('bytes=-5000', 1000)).toEqual({ offset: 0, length: 1000 })
+  })
+
+  it('says unsatisfiable when it starts past the end', () => {
+    expect(parseByteRange('bytes=1000-', 1000)).toBe('unsatisfiable')
+    expect(parseByteRange('bytes=5000-6000', 1000)).toBe('unsatisfiable')
+    expect(parseByteRange('bytes=-0', 1000)).toBe('unsatisfiable')
+  })
+
+  it('leaves what it cannot honour to a whole-object reply', () => {
+    expect(parseByteRange(null, 1000)).toBeNull()
+    expect(parseByteRange('', 1000)).toBeNull()
+    expect(parseByteRange('items=0-9', 1000)).toBeNull()
+    expect(parseByteRange('bytes=0-9,20-29', 1000)).toBeNull()
+    expect(parseByteRange('bytes=-', 1000)).toBeNull()
+    expect(parseByteRange('bytes=50-10', 1000)).toBeNull()
+  })
+
+  it('serves 206 with a content-range, and a clip is playable from any point', async () => {
+    const bytes = new Uint8Array(Array.from({ length: 200 }, (_, i) => i))
+    const hash = await sha256Hex(bytes.buffer)
+    const storageKey = `${OWNER_A}/${hash}.mp4`
+    const bucket = new MemoryR2()
+    const env = r2Env(bucket)
+
+    const up = await sign(env, { action: 'upload', storageKey, hash, mime: 'video/mp4', bytes: bytes.byteLength })
+    const putUrl = new URL((await up.json() as { signedUrl: string }).signedUrl)
+    const put = await app.request(putUrl.pathname + putUrl.search, {
+      method: 'PUT',
+      headers: { 'content-type': 'video/mp4' },
+      body: bytes,
+    }, env)
+    expect(put.status).toBe(200)
+
+    const down = await sign(env, { action: 'download', storageKey })
+    const getUrl = new URL((await down.json() as { signedUrl: string }).signedUrl)
+    const at = getUrl.pathname + getUrl.search
+
+    const whole = await app.request(at, { method: 'GET' }, env)
+    expect(whole.status).toBe(200)
+    expect(whole.headers.get('accept-ranges')).toBe('bytes')
+    expect(whole.headers.get('content-type')).toBe('video/mp4')
+
+    const part = await app.request(at, { method: 'GET', headers: { range: 'bytes=10-19' } }, env)
+    expect(part.status).toBe(206)
+    expect(part.headers.get('content-range')).toBe('bytes 10-19/200')
+    expect(part.headers.get('content-length')).toBe('10')
+    expect(part.headers.get('content-type')).toBe('video/mp4')
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(bytes.slice(10, 20))
+
+    const tail = await app.request(at, { method: 'GET', headers: { range: 'bytes=-5' } }, env)
+    expect(tail.status).toBe(206)
+    expect(new Uint8Array(await tail.arrayBuffer())).toEqual(bytes.slice(195))
+
+    const past = await app.request(at, { method: 'GET', headers: { range: 'bytes=500-' } }, env)
+    expect(past.status).toBe(416)
+    expect(past.headers.get('content-range')).toBe('bytes */200')
   })
 })
 

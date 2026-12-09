@@ -1,3 +1,5 @@
+import { isVideoFile } from './media'
+
 // Photos on their way into storage, as the page sees them.
 //
 // A dropped photo is already on this device; storage is the only place it is
@@ -43,6 +45,9 @@ function emit(): void {
 }
 
 function localUrl(file: Blob): string | null {
+  // A clip drawn as a picture is a broken image. Its poster arrives once the
+  // clip has been read (`setArrivalPicture`); until then the tile is empty.
+  if (isVideoFile(file as Blob & { name?: string })) return null
   try {
     return URL.createObjectURL(file)
   } catch {
@@ -81,6 +86,18 @@ export function setArrivalStage(pendingId: string, stage: ArrivalStage): void {
 export function setArrivalRatio(pendingId: string, ratio: number): void {
   const arrival = arrivals.get(pendingId)
   if (arrival) arrival.ratio = ratio
+}
+
+/**
+ * A video's poster, drawn from the clip on this device. It stands in for the
+ * clip the way the dropped photo itself stands in for a photo.
+ */
+export function setArrivalPicture(pendingId: string, picture: Blob): void {
+  const arrival = arrivals.get(pendingId)
+  if (!arrival) return
+  release(arrival.url)
+  arrival.url = localUrl(picture)
+  emit()
 }
 
 /** The browser could not draw the file (a HEIC outside Safari). Stop offering it. */

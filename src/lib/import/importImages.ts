@@ -212,6 +212,7 @@ export async function importDayspringImages(
         }
         if (isNew) prog.uploaded++
         else prog.skipped++
+        await restorePoster(metaByHash.get(origHash!)?.poster)
       } catch {
         // Keep the ref on transient upload failure — a later re-import can fix it.
         failed++
@@ -221,6 +222,20 @@ export async function importDayspringImages(
     }
 
     updated.push({ ...entry, body_markdown: body })
+  }
+
+  // A video's poster is a photo of its own, named only in the video's metadata.
+  // Best-effort: without it the clip still plays, it just has no still.
+  async function restorePoster(poster: string | undefined): Promise<void> {
+    if (!poster) return
+    const file = fileMap.get(poster.toLowerCase())
+    const [posterHash, posterExt] = poster.split('.')
+    if (!file || !posterHash || !posterExt) return
+    try {
+      await ensureAttachment(null, ownerId, await file.blob(), posterExt, metaByHash.get(posterHash))
+    } catch {
+      /* the clip is the memory; the still can be drawn again */
+    }
   }
 
   return { uploaded: prog.uploaded, skipped: prog.skipped, failed, missing, entries: updated }

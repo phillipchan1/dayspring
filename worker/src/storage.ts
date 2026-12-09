@@ -97,6 +97,44 @@ export async function verifyR2Sig(opts: {
   return timingSafeEqualString(opts.sig, expected)
 }
 
+export type ByteRange = { offset: number; length: number }
+
+/**
+ * Read a `Range: bytes=…` header against an object of `size` bytes.
+ *
+ * - a `ByteRange` for one satisfiable range (`a-b`, `a-`, `-n`; `b` past the end
+ *   is clamped, as RFC 9110 says),
+ * - `'unsatisfiable'` when it starts past the end (the reply is a 416),
+ * - `null` when there is nothing to honour: no header, another unit, or several
+ *   ranges. The whole object is served instead, which is always allowed.
+ *
+ * Video is why this exists. WebKit will not play a clip from a server that does
+ * not answer ranges, and a player seeking should not cost the whole file.
+ */
+export function parseByteRange(header: string | null | undefined, size: number): ByteRange | 'unsatisfiable' | null {
+  if (!header) return null
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return null
+  const [, startRaw = '', endRaw = ''] = match
+  if (startRaw === '' && endRaw === '') return null
+
+  let start: number
+  let end: number
+  if (startRaw === '') {
+    // `-n`: the last n bytes.
+    const last = Number(endRaw)
+    if (last === 0) return 'unsatisfiable'
+    start = Math.max(0, size - last)
+    end = size - 1
+  } else {
+    start = Number(startRaw)
+    end = endRaw === '' ? size - 1 : Math.min(Number(endRaw), size - 1)
+    if (endRaw !== '' && Number(endRaw) < start) return null // malformed: ignore it
+  }
+  if (!Number.isFinite(start) || start >= size) return 'unsatisfiable'
+  return { offset: start, length: end - start + 1 }
+}
+
 const HASH_IN_KEY = /^[^/]+\/([a-f0-9]{64})\.[a-z0-9]+$/i
 
 export function hashFromStorageKey(key: string): string | null {

@@ -16,6 +16,7 @@ import {
   planPlaceBeside,
 } from '@/lib/photoSet'
 import { dropArrival, settleArrival } from '@/lib/photoArrival'
+import { isVideoFile, VIDEO_MAX_BYTES } from '@/lib/media'
 import { minimalDocChange } from './minimalDocChange'
 
 export interface AttachmentEditTarget {
@@ -364,6 +365,11 @@ export function attachmentBlockNormalizeExtension(): Extension {
 
 export const IMAGE_MAX_BYTES = 20 * 1024 * 1024
 
+/** What a file may weigh to be kept: a video's own, tighter limit (`lib/media`). */
+export function maxBytesFor(file: File): number {
+  return isVideoFile(file) ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES
+}
+
 function isImageMime(type: string): boolean {
   const t = type.toLowerCase()
   if (!t) return false
@@ -376,11 +382,22 @@ export function isImageFile(file: File): boolean {
   return /\.(jpe?g|png|gif|webp|heic|heif|tif|tiff)$/i.test(file.name)
 }
 
-function isImageTransfer(itemType: string, file: File): boolean {
-  return isImageMime(itemType) || isImageMime(file.type) || isImageFile(file)
+/** A photo or a short video: what the page takes in. */
+export function isMediaFile(file: File): boolean {
+  return isImageFile(file) || isVideoFile(file)
 }
 
-export function imageFilesFromDataTransfer(dt: DataTransfer): File[] {
+function isMediaTransfer(itemType: string, file: File): boolean {
+  return (
+    isImageMime(itemType) ||
+    isImageMime(file.type) ||
+    isImageFile(file) ||
+    isVideoFile({ type: itemType, name: file.name }) ||
+    isVideoFile(file)
+  )
+}
+
+export function mediaFilesFromDataTransfer(dt: DataTransfer): File[] {
   const files: File[] = []
   const seen = new Set<File>()
 
@@ -388,7 +405,7 @@ export function imageFilesFromDataTransfer(dt: DataTransfer): File[] {
     for (const item of dt.items) {
       if (item.kind !== 'file') continue
       const f = item.getAsFile()
-      if (f && isImageTransfer(item.type, f) && !seen.has(f)) {
+      if (f && isMediaTransfer(item.type, f) && !seen.has(f)) {
         seen.add(f)
         files.push(f)
       }
@@ -397,7 +414,7 @@ export function imageFilesFromDataTransfer(dt: DataTransfer): File[] {
 
   if (dt.files?.length) {
     for (const f of dt.files) {
-      if (isImageFile(f) && !seen.has(f)) {
+      if (isMediaFile(f) && !seen.has(f)) {
         seen.add(f)
         files.push(f)
       }
@@ -407,13 +424,13 @@ export function imageFilesFromDataTransfer(dt: DataTransfer): File[] {
   return files
 }
 
-export function imageFilesFromClipboard(dt: DataTransfer): File[] {
+export function mediaFilesFromClipboard(dt: DataTransfer): File[] {
   const files: File[] = []
   const seen = new Set<File>()
   for (const item of dt.items) {
     if (item.kind !== 'file') continue
     const f = item.getAsFile()
-    if (f && isImageTransfer(item.type, f) && !seen.has(f)) {
+    if (f && isMediaTransfer(item.type, f) && !seen.has(f)) {
       seen.add(f)
       files.push(f)
     }

@@ -7,7 +7,9 @@ import { beginArrivals } from '@/lib/photoArrival'
 import { altFromFile, takenAtFromFile } from '@/lib/attachmentCaption'
 import { CommandPopover, CommandPopoverHint } from './CommandPopover'
 import { IMAGE_DROP_HINT } from './commandHints'
-import { IMAGE_MAX_BYTES, imageFilesFromDataTransfer, isImageFile } from '@/editor/attachmentInsert'
+import { mediaFilesFromDataTransfer, isMediaFile, maxBytesFor } from '@/editor/attachmentInsert'
+import { isVideoFile, videoRefusal } from '@/lib/media'
+import { noteUploadRefusal } from '@/lib/mediaNotice'
 import './Capture.css'
 
 interface Props {
@@ -43,13 +45,16 @@ export function InlineImagePopover({
     if (busyRef.current || chosen.length === 0) return
     // Anything that cannot be a photo is left out; the rest still go in. Only
     // when nothing is left is there something to say.
-    const files = chosen.filter((file) => isImageFile(file) && file.size <= IMAGE_MAX_BYTES)
+    const files = chosen.filter((file) => isMediaFile(file) && file.size <= maxBytesFor(file))
     if (files.length === 0) {
       setPhase('error')
+      const tooBig = chosen.find((file) => isMediaFile(file) && file.size > maxBytesFor(file))
       setError(
-        chosen.some((file) => !isImageFile(file))
-          ? 'Choose a photo (JPEG, PNG, GIF, or WebP)'
-          : 'Photo must be under 20 MB',
+        !tooBig
+          ? 'Choose a photo (JPEG, PNG, GIF, or WebP) or a short video'
+          : isVideoFile(tooBig)
+            ? videoRefusal({ bytes: tooBig.size })
+            : 'Photo must be under 20 MB',
       )
       return
     }
@@ -88,6 +93,7 @@ export function InlineImagePopover({
           if (ref) onUploadComplete(pendingId, ref.hash, ref.ext, alt)
         } catch (e) {
           // Only for a file storage will never accept.
+          noteUploadRefusal(e)
           onUploadFailed(pendingId)
           console.warn('[image upload] rejected', e)
         }
@@ -127,15 +133,15 @@ export function InlineImagePopover({
     <CommandPopover
       anchor={anchor}
       onDismiss={onClose}
-      ariaLabel="Add a photo"
+      ariaLabel="Add a photo or video"
       variant="image"
       footer={<CommandPopoverHint>{IMAGE_DROP_HINT}</CommandPopoverHint>}
     >
-      <p className="command-popover__label">a photo</p>
+      <p className="command-popover__label">a photo or short video</p>
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         className="command-popover__file-input"
         onChange={(e) => {
@@ -157,14 +163,14 @@ export function InlineImagePopover({
           setDragging(false)
           if (phase === 'uploading') return
           // Use shared helper — handles dt.items (iOS) and dt.files (desktop)
-          void handleFiles(imageFilesFromDataTransfer(e.dataTransfer))
+          void handleFiles(mediaFilesFromDataTransfer(e.dataTransfer))
         }}
       >
         <span className="command-popover__dropzone-icon" aria-hidden="true">
           {phase === 'uploading' ? '…' : '↓'}
         </span>
         <span className="command-popover__dropzone-text">
-          {phase === 'uploading' ? 'Uploading…' : 'Drop photos here, or tap to choose'}
+          {phase === 'uploading' ? 'Uploading…' : 'Drop photos or a short video here, or tap to choose'}
         </span>
       </button>
       {error && <p className="command-popover__error">{error}</p>}

@@ -276,7 +276,7 @@ export function PhotoArrange({ refs, onMove, onRemove, onAdd, onRefresh, onClose
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           hidden
           onChange={(e) => {

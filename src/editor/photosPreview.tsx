@@ -33,6 +33,7 @@ import {
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import type { ReadLookPhoto } from '@/features/pages/readAttachments'
 import { THEMES, type ThemeId } from '@/lib/resolveTheme'
+import { readVideo } from '@/lib/videoPoster'
 
 /**
  * Dev-only: `?__preview=photos` mounts the real editor and the real reader over
@@ -64,6 +65,11 @@ import { THEMES, type ThemeId } from '@/lib/resolveTheme'
  *    photo menu, which is how a phone reaches them.
  * 9. **A set against writing.** The last set has a line of writing right under
  *    it; the reading half must still draw it as one set.
+ * 10. **Clips.** Two are recorded in the page itself and read by the real
+ *    `readVideo`, so the poster, length and size are what the upload would store.
+ *    A clip is its poster with a play mark and its length; in a set it wears the
+ *    smaller mark; "Look" opens the viewer on the poster with a play button, and
+ *    pressing it plays the clip. Nothing plays on its own.
  *
  *   &theme=ink     any palette; defaults to dawn
  *   &col=63        the writing column's width in rem; defaults to 42
@@ -138,6 +144,76 @@ async function drawPickedFile(file: File): Promise<string> {
   return key
 }
 
+const CLIP = 'c'.repeat(64)
+const SET_CLIP = 'd'.repeat(64)
+const clipRef = (hash: string, alt = '') => formatAttachmentMarkdown(hash, 'webm', alt)
+
+/** A few seconds of moving colour, recorded here so there is a real file to read. */
+async function recordClip(seconds: number, hue: number): Promise<Blob | null> {
+  if (typeof MediaRecorder === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 360
+  const ctx = canvas.getContext('2d')!
+  const stream = canvas.captureStream(30)
+  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' })
+  const chunks: Blob[] = []
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+  const done = new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }))
+  })
+  recorder.start()
+  const t0 = performance.now()
+  await new Promise<void>((resolve) => {
+    const draw = () => {
+      const t = (performance.now() - t0) / 1000
+      const wash = ctx.createLinearGradient(0, 0, 640, 360)
+      wash.addColorStop(0, `hsl(${(hue + t * 40) % 360} 55% 42%)`)
+      wash.addColorStop(1, `hsl(${(hue + 80 + t * 40) % 360} 60% 68%)`)
+      ctx.fillStyle = wash
+      ctx.fillRect(0, 0, 640, 360)
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'
+      ctx.beginPath()
+      ctx.arc(120 + ((t * 120) % 400), 180 + Math.sin(t * 3) * 70, 34, 0, Math.PI * 2)
+      ctx.fill()
+      if (t < seconds) requestAnimationFrame(draw)
+      else resolve()
+    }
+    draw()
+  })
+  recorder.stop()
+  return done
+}
+
+const dataUrlOf = (blob: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsDataURL(blob)
+  })
+
+/**
+ * Record a clip and read it as an upload would. Primes the editor's cache under
+ * the clip's key and returns where it plays from.
+ */
+async function prepareClip(hash: string, seconds: number, hue: number): Promise<string | null> {
+  const file = await recordClip(seconds, hue)
+  if (!file) return null
+  const facts = await readVideo(file)
+  const key = `${hash}.webm`
+  if (facts?.poster) {
+    primeAttachmentPreview(key, await dataUrlOf(facts.poster), {
+      width: facts.width,
+      height: facts.height,
+      duration: facts.duration,
+      ...(facts.color ? { color: facts.color } : {}),
+      takenAt: new Date('2026-09-20T07:20').toISOString(),
+    })
+  }
+  console.info('[photos preview] clip', key, facts && { ...facts, poster: facts.poster?.size })
+  return URL.createObjectURL(file)
+}
+
 const DOC = `Point Reyes, before light
 
 We left before light and got to the lighthouse steps just as the fog lifted. The kids ran the whole way down.
@@ -162,6 +238,14 @@ ${ref(9)}
 
 ${ref(10)}
 
+A few seconds of the fog going out, and the kids on the steps:
+
+${clipRef(CLIP, 'The fog going out')}
+
+A clip in a set, between two photos:
+
+${[ref(1), clipRef(SET_CLIP), ref(3)].join('\n')}
+
 Grateful tonight. Tired in the good way.
 `
 
@@ -169,7 +253,15 @@ function isThemeId(value: string | null): value is ThemeId {
   return THEMES.some((t) => t.id === value)
 }
 
-function Reader({ markdown, photos }: { markdown: string; photos: Map<string, ReturnType<typeof drawPhoto>> }) {
+function Reader({
+  markdown,
+  photos,
+  resolveVideo,
+}: {
+  markdown: string
+  photos: Map<string, ReturnType<typeof drawPhoto>>
+  resolveVideo: (video: { hash: string; ext: string }) => Promise<string | null>
+}) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const [look, setLook] = useState<{ photos: ReadLookPhoto[]; index: number } | null>(null)
   useEffect(() => {
@@ -199,6 +291,7 @@ function Reader({ markdown, photos }: { markdown: string; photos: Map<string, Re
           index={look.index}
           onIndex={(index) => setLook((current) => (current ? { ...current, index } : current))}
           onClose={() => setLook(null)}
+          resolveVideo={resolveVideo}
         />
       )}
     </>
@@ -215,6 +308,20 @@ function Harness({ part, column }: { part: string | null; column: number }) {
     })
     return drawn
   })
+  const [clips, setClips] = useState<Record<string, string> | null>(null)
+  useEffect(() => {
+    let live = true
+    void Promise.all([prepareClip(CLIP, 3, 200), prepareClip(SET_CLIP, 2, 20)]).then(([a, b]) => {
+      if (live) setClips({ [`${CLIP}.webm`]: a ?? '', [`${SET_CLIP}.webm`]: b ?? '' })
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+  const resolveVideo = useCallback(
+    async (video: { hash: string; ext: string }) => clips?.[`${video.hash}.${video.ext}`] || null,
+    [clips],
+  )
   const editorRef = useRef<EditorHandle>(null)
   const [doc, setDoc] = useState(DOC)
   const [menu, setMenu] = useState<{ target: AttachmentEditTarget; point: ImageMenuPoint } | null>(null)
@@ -255,6 +362,10 @@ function Harness({ part, column }: { part: string | null; column: number }) {
   }
 
   const label = { fontFamily: 'var(--font-ui, system-ui)', fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase' as const, color: 'var(--text-faint)', margin: '2.5rem 0 0.75rem' }
+
+  // The clips are recorded and read first: the editor builds its photos once,
+  // from what is primed when it mounts.
+  if (!clips) return <p style={label}>Recording two clips…</p>
 
   return (
     <div style={{ maxWidth: `${column}rem`, margin: '0 auto' }}>
@@ -305,6 +416,7 @@ function Harness({ part, column }: { part: string | null; column: number }) {
           {viewer && (
             <EditorPhotoViewer
               session={viewer}
+              resolveVideo={resolveVideo}
               onIndex={(index) => setViewer((current) => (current ? { ...current, index } : current))}
               onCaption={(index, caption) => {
                 const editor = editorRef.current
@@ -329,7 +441,7 @@ function Harness({ part, column }: { part: string | null; column: number }) {
       {part !== 'write' && (
         <>
           <p style={label}>Reading</p>
-          <Reader markdown={doc} photos={photos} />
+          <Reader markdown={doc} photos={photos} resolveVideo={resolveVideo} />
         </>
       )}
       {part === null && (

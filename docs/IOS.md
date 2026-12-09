@@ -326,6 +326,7 @@ After `tauri ios init`, re-check `gen/apple/app_iOS/Info.plist` for the privacy 
 - [ ] Sign in with Apple (cold start + return from Safari)
 - [ ] Google sign-in via deep link
 - [ ] Mic / photo permission prompts (no crash)
+- [ ] Photo picker offers videos: a short clip lands as a poster with a play mark and plays in the viewer; a clip over 40 MB is refused with the one-sentence notice; a photo still goes in as before (`ios_capture.rs`, D-037)
 - [ ] Sandbox purchase monthly + annual unlock entitlement
 - [ ] Restore purchases after reinstall
 - [ ] No Stripe checkout links reachable on iOS

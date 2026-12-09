@@ -117,7 +117,7 @@ export function usePhotoSetTools(editor: () => EditorHandle | null, options: Opt
       <input
         ref={pickRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         hidden
         onChange={(e) => {

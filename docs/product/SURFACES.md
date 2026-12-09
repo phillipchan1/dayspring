@@ -94,6 +94,9 @@ Inline commands (`/pray`, `/sense`, `/scripture`, `/image`), voice dictation, ha
   need correcting, the sentence box goes back to being a word box.
   The D-034 test: *find the day you photographed something without hovering.* If the
   colours don't lead you there, the prints go and Photos in Look for stays.
+  Videos (D-037) ride the photo surfaces as their poster with a play mark and length.
+  The D-037 test: *scroll the wall and the Ledger with clips in them.* If anything moves
+  or makes a sound before the writer asks, it is a bug, not a feature.
 
 ---
 

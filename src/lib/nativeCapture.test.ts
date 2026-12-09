@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { decodeCaptured, pickPhotosNatively, scanPagesNatively, toFiles } from './nativeCapture'
+import { isVideoFile } from './media'
+import { subscribeMediaNotice } from './mediaNotice'
+import { decodeCaptured, pickPhotosNatively, REFUSED_MIME, scanPagesNatively, takeRefusals, toFiles } from './nativeCapture'
 
 /** Mirror of `encode` in src-tauri/src/ios_capture.rs. */
 function encode(items: Array<[string, number[]]>): Uint8Array {
@@ -50,6 +52,45 @@ describe('toFiles', () => {
     expect(file!.name).toBe('photo_1.jpg')
     expect(file!.type).toBe('image/jpeg')
     expect(file!.size).toBe(2)
+  })
+})
+
+describe('videos from the picker', () => {
+  it('become files isVideoFile recognises, with the extension of their type', () => {
+    const files = toFiles(
+      [
+        { mime: 'video/quicktime', bytes: new Uint8Array([1]) },
+        { mime: 'video/mp4', bytes: new Uint8Array([2]) },
+        { mime: 'image/jpeg', bytes: new Uint8Array([3]) },
+      ],
+      'photo',
+    )
+    expect(files.map((f) => f.name)).toEqual(['photo_1.mov', 'photo_2.mp4', 'photo_3.jpg'])
+    expect(files.map(isVideoFile)).toEqual([true, true, false])
+  })
+
+  it('says why once for clips over the limit, and keeps the rest in order', () => {
+    const heard: Array<string | null> = []
+    const off = subscribeMediaNotice((m) => heard.push(m))
+    const size = (n: number) => new TextEncoder().encode(String(n))
+    const kept = takeRefusals([
+      { mime: 'image/jpeg', bytes: new Uint8Array([1]) },
+      { mime: REFUSED_MIME, bytes: size(80 * 1024 * 1024) },
+      { mime: 'video/mp4', bytes: new Uint8Array([2]) },
+      { mime: REFUSED_MIME, bytes: size(50 * 1024 * 1024) },
+    ])
+    off()
+    expect(kept.map((i) => i.mime)).toEqual(['image/jpeg', 'video/mp4'])
+    expect(heard).toHaveLength(1)
+    expect(heard[0]).toMatch(/too large.*40 MB/)
+  })
+
+  it('stays silent when nothing was refused', () => {
+    const heard: Array<string | null> = []
+    const off = subscribeMediaNotice((m) => heard.push(m))
+    takeRefusals([{ mime: 'image/jpeg', bytes: new Uint8Array([1]) }])
+    off()
+    expect(heard).toEqual([])
   })
 })
 

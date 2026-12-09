@@ -153,6 +153,71 @@
   touch-action: none;
 }
 
+/* A clip: its poster is drawn as any photo, and a play button stands over it.
+   Pressing it mounts the player, which takes the poster's place in the same grid
+   cell. The disc is the same glass as the mark everywhere else (videoMark.css),
+   larger, because here it is the one thing to press. */
+.photo-viewer__frame > * {
+  grid-area: 1 / 1;
+}
+.photo-viewer__play {
+  inline-size: 68px;
+  block-size: 68px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(11, 9, 7, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+  /* The same press the rest of the viewer's controls answer on touch-down. */
+  transition: background-color var(--dur-fast, 120ms) var(--ease-out), scale var(--dur-fast, 120ms) var(--ease-out);
+}
+.photo-viewer__play svg {
+  inline-size: 46%;
+  block-size: 46%;
+  fill: currentColor;
+  transform: translateX(6%);
+}
+.photo-viewer__play:active:not(:disabled) {
+  scale: 0.94;
+  background: rgba(11, 9, 7, 0.7);
+}
+.photo-viewer__play:disabled {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .photo-viewer__play:hover:not(:disabled) {
+    background: rgba(11, 9, 7, 0.66);
+  }
+}
+
+.photo-viewer__player {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+}
+.photo-viewer__video {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #000;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+.photo-viewer__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+  text-align: center;
+}
+
 /* The set, side by side, translated under the finger. The duration is set
    inline from how fast the finger let go. */
 .photo-viewer__track {
