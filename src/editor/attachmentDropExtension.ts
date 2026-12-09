@@ -25,6 +25,9 @@ import { resolvePhotoElement } from './attachmentImageExtension'
 
 const DRAG_CLASS = 'editor-host--drag-over'
 
+const PROMISED_FILE_NOTICE =
+  'That didn’t come across. Drag it out of Photos onto your desktop first, or add it with /image.'
+
 // `dt.types` is a DOMStringList on older Safari/iOS (no .includes()), so coerce it.
 function dtTypes(dt: DataTransfer): string[] {
   return Array.from(dt.types)
@@ -304,10 +307,13 @@ export function attachmentDropExtension(): Extension {
   // mounted), so one surface's drag left the other's tinted.
   let dragDepth = 0
   const indicator = new DropIndicator()
+  let tintWatchdog = 0
 
   /** The single way a drag ends, whichever event says so. */
   const endDrag = (view: EditorView) => {
     dragDepth = 0
+    window.clearTimeout(tintWatchdog)
+    tintWatchdog = 0
     setDragOver(view, false)
     indicator.hide()
   }
@@ -370,7 +376,14 @@ export function attachmentDropExtension(): Extension {
 
         event.preventDefault()
         dt.dropEffect = internal ? 'move' : 'copy'
-        if (!internal) setDragOver(view, true)
+        if (!internal) {
+          setDragOver(view, true)
+          // The tint needs the same backstop the bar has: a drag whose end the
+          // webview never reports (a clip Photos is still exporting) must not
+          // leave the editor looking like it is waiting for a drop for ever.
+          window.clearTimeout(tintWatchdog)
+          tintWatchdog = window.setTimeout(() => endDrag(view), DROP_IDLE_MS)
+        }
         indicator.show(view, dropTarget(view, event))
         return !internal
       },
@@ -414,6 +427,10 @@ export function attachmentDropExtension(): Extension {
         const files = mediaFilesFromDataTransfer(dt)
         if (!files.length) {
           console.warn('[images] drop fired but no image files found in transfer; types:', dtTypes(dt))
+          // A drag that said "file" but handed over none: the Photos app's
+          // videos, which it exports to disk only on request, which a webview
+          // cannot ask for. Say so rather than drop it on the floor.
+          if (dt.files.length === 0 && isFileDrag(dt)) sayMediaNotice(PROMISED_FILE_NOTICE)
           return false
         }
         event.preventDefault()
