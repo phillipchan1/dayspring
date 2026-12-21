@@ -73,6 +73,11 @@
   font-variant-caps: all-small-caps;
   letter-spacing: 0.14em;
 }
+.psg__head[data-kind='section'] {
+  margin: 1.5em 0 0.4em;
+  padding-left: 0;
+  font-style: italic;
+}
 .psg__head[data-kind='speaker'] {
   margin: 1.1em 0 0.2em;
   font-variant-caps: all-small-caps;

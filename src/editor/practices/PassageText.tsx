@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { findPhrase, spanText, type Verse } from './passage'
 import { flatText, layoutPassage, type Fragment as Frag } from './passageLayout'
+import { useSettings } from '@/hooks/useSettings'
 import './Passage.css'
 
 /**
@@ -168,7 +169,10 @@ export function PassageText({
   slow = false,
 }: Props) {
   const clean = verses.map((v) => ({ ...v, text: flatText(v) }))
-  const rows = layoutPassage(verses)
+  const { settings } = useSettings()
+  const rows = layoutPassage(verses).map((r) =>
+    r.head?.kind === 'section' && !settings.scriptureHeadings ? { ...r, head: undefined } : r,
+  )
   const caughtAt = findPhrase(clean, caught)
   const rootRef = useRef<HTMLDivElement>(null)
   const selecting = (mode === 'mark' && Boolean(onCatch)) || (mode === 'quote' && Boolean(onChosen))

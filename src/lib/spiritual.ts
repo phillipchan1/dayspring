@@ -369,7 +369,7 @@ export interface VersePart {
   /** The part's last word is "Selah". */
   selah?: boolean
   /** A psalm's title, an acrostic letter, a speaker in the Song — set above these words. */
-  head?: { kind: 'title' | 'acrostic' | 'speaker'; text: string }
+  head?: { kind: 'title' | 'acrostic' | 'speaker' | 'section'; text: string }
 }
 
 export interface ChapterVerse {
