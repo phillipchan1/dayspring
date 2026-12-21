@@ -48,7 +48,7 @@ export interface ResolvedChapter {
  * never read again.
  */
 export function chapterCacheKey(book: string, chapter: number): string {
-  return `${normalizeRef(`${book} ${chapter}`)}#chapter-html`
+  return `${normalizeRef(`${book} ${chapter}`)}#chapter-html2`
 }
 
 /** Normalize a reference into a stable cache key: lowercased, ws-collapsed. */
