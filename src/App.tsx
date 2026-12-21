@@ -90,7 +90,7 @@ export function App() {
     if (themeColor) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
     // The OS's own chrome in the same voice: the Mac window's appearance; on
     // iOS the status bar, keyboard, selection handles and pre-paint ground.
-    syncNativeAppearance(isLightTheme(resolvedTheme) ? 'light' : 'dark')
+    syncNativeAppearance(isLightTheme(resolvedTheme) ? 'light' : 'dark', settings.appearance === 'auto')
     // The reader's own numbers go into the *base* vars; themes.css multiplies
     // them by the voice's --font-scale / --line-height-scale. A voice adjusts
     // the slider's value rather than overruling it, so 24px stays 24px in Dawn
@@ -103,6 +103,7 @@ export function App() {
     applyEditorFace(root, settings)
   }, [
     resolvedTheme,
+    settings.appearance,
     settings.fontSize,
     settings.lineHeight,
     settings.maxWidth,

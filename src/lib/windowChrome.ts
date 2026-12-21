@@ -89,22 +89,29 @@ let lastAppearance = ''
  * - Mac: the window's appearance (`setTheme`), so the traffic lights, the
  *   native menus, Writing Tools and the scroll bars match a dark voice on a
  *   light system and vice versa.
+ * `followSystem` (appearance = auto) unpins the Mac window so the OS scheme
+ *   stays readable through prefers-color-scheme.
  * - iOS: `set_native_appearance` (src-tauri/src/native_chrome.rs) sets the
  *   key window's `overrideUserInterfaceStyle` (status bar, keyboard, system
  *   sheets), the web view's `tintColor` from `--accent` (selection handles,
  *   not system blue — Rulings) and its ground from `--bg`, which the native
  *   privacy cover borrows.
  */
-export function syncNativeAppearance(appearance: 'light' | 'dark'): void {
+export function syncNativeAppearance(appearance: 'light' | 'dark', followSystem = false): void {
   if (!isTauri()) return
   const accent = resolveToken('--accent')
   const ground = resolveToken('--bg')
-  const key = `${appearance}|${accent ?? ''}|${ground ?? ''}`
+  const key = `${followSystem ? 'system' : appearance}|${appearance}|${accent ?? ''}|${ground ?? ''}`
   if (key === lastAppearance) return
   lastAppearance = key
   if (isDesktopTauri()) {
     void import('@tauri-apps/api/window')
-      .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(appearance))
+      .then(({ getCurrentWindow }) =>
+        // Auto must hand the window back to the OS (null). Pinning it to the
+        // resolved theme makes prefers-color-scheme echo our own pin, so the
+        // page would never see the system flip to dark.
+        getCurrentWindow().setTheme(followSystem ? null : appearance),
+      )
       .catch(() => {})
   } else if (isIOSTauri()) {
     void import('@tauri-apps/api/core')
