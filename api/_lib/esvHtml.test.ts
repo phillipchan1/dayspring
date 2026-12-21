@@ -97,6 +97,20 @@ describe('parseChapterHtml', () => {
     expect(vs.find((v) => v.n === 16)!.parts[0]).toEqual({ text: '“And when you fast,', at: 'para' })
   })
 
+  it("keeps Crossway's section headings out of the words and hangs one over its paragraph", () => {
+    const html = `<h3 id="p40008023_01-1">Jesus Calms a Storm</h3>
+<p id="p40008023_01-1"><b class="verse-num" id="v40008023-1">23&nbsp;</b>And when he got into the boat, his disciples followed him.</p>
+<h3 id="p40008028_01-1">Jesus Heals Two Men with Demons</h3>
+<p id="p40008028_01-1"><b class="verse-num" id="v40008028-1">28&nbsp;</b>And when he came to the other side.</p>`
+    const v = parseChapterHtml(html)
+    expect(v.map((x) => x.text)).toEqual([
+      'And when he got into the boat, his disciples followed him.',
+      'And when he came to the other side.',
+    ])
+    expect(v[0]!.parts[0]!.head).toEqual({ kind: 'section', text: 'Jesus Calms a Storm' })
+    expect(v[1]!.parts[0]!.head).toEqual({ kind: 'section', text: 'Jesus Heals Two Men with Demons' })
+  })
+
   it('hangs a speaker over the words they begin, even partway through a verse', () => {
     const [v4] = parseChapterHtml(SONG_1)
     expect(v4!.parts).toEqual([

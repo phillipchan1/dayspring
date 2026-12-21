@@ -314,6 +314,13 @@ export interface Settings {
   readerLeaves: boolean
 
   /**
+   * Scripture reading: show the ESV's section headings ("Jesus Calms a Storm")
+   * above their paragraphs. They are Crossway's editorial labels, not the
+   * text, so they can be turned off; psalm titles and the like always show.
+   */
+  scriptureHeadings: boolean
+
+  /**
    * Whether the journal may propose markings — shown as **heartIQ**. Display
    * name only; this field, the API route, and every call site keep `noticing`.
    *
@@ -402,6 +409,7 @@ const DEFAULTS: Settings = {
   devMode: false,
   skipRitualPreview: false,
   readerLeaves: true,
+  scriptureHeadings: true,
   noticing: false,
   shareUsage: true,
   rememberWhereYouWrite: true,

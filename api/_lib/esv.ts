@@ -42,13 +42,13 @@ export interface ResolvedChapter {
 
 /**
  * Cache key for a numbered chapter — never collides with a quote-blob `ref`.
- * `-html`: chapters are kept as Crossway's HTML, which says where a poem's
+ * `-html2`: chapters are kept as Crossway's HTML (with its section headings), which says where a poem's
  * lines, half-lines and stanzas fall; the older `#chapter` rows (indented
  * plain text, which cannot tell a poem from the prose after it) are simply
  * never read again.
  */
 export function chapterCacheKey(book: string, chapter: number): string {
-  return `${normalizeRef(`${book} ${chapter}`)}#chapter-html`
+  return `${normalizeRef(`${book} ${chapter}`)}#chapter-html2`
 }
 
 /** Normalize a reference into a stable cache key: lowercased, ws-collapsed. */
@@ -137,9 +137,11 @@ export async function resolveChapter(book: string, chapter: number): Promise<Res
     }
   }
 
-  // Everything but the verse numbers and the shape is left out: no editorial
-  // headings, notes or cross-references — only what Crossway sets as text,
-  // plus a psalm's own title, an acrostic's letters and the Song's speakers.
+  // Everything but the verse numbers, the shape and Crossway's section
+  // headings is left out: no notes or cross-references — only what Crossway
+  // sets as text, plus its headings, a psalm's own title, an acrostic's
+  // letters and the Song's speakers. Headings are labels, never scripture:
+  // they stay out of the verse text.
   const url = new URL(ESV_HTML_ENDPOINT)
   url.searchParams.set('q', query)
   url.searchParams.set('include-passage-references', 'false')
@@ -148,7 +150,7 @@ export async function resolveChapter(book: string, chapter: number): Promise<Res
   url.searchParams.set('include-chapter-numbers', 'false')
   url.searchParams.set('include-footnotes', 'false')
   url.searchParams.set('include-footnote-body', 'false')
-  url.searchParams.set('include-headings', 'false')
+  url.searchParams.set('include-headings', 'true')
   url.searchParams.set('include-crossrefs', 'false')
   url.searchParams.set('include-short-copyright', 'false')
   url.searchParams.set('include-copyright', 'false')

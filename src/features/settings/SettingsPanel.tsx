@@ -396,6 +396,12 @@ function WritingTab({ settings, update }: { settings: Settings; update: Props['u
         checked={settings.readerLeaves}
         onChange={(v) => update({ readerLeaves: v })}
       />
+      <Toggle
+        label="Scripture section headings"
+        hint="Show the ESV’s headings, like “Jesus Calms a Storm”, above their passages. They are the editors’ labels, not the text. Off leaves the words on their own."
+        checked={settings.scriptureHeadings}
+        onChange={(v) => update({ scriptureHeadings: v })}
+      />
       <div className="settings-divider" />
       <Toggle
         label="Fade the frame while writing"

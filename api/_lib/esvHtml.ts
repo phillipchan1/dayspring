@@ -33,7 +33,7 @@ export interface VersePart {
   /** The part's last word is "Selah". */
   selah?: boolean
   /** Crossway's own label set above these words. */
-  head?: { kind: 'title' | 'acrostic' | 'speaker'; text: string }
+  head?: { kind: 'title' | 'acrostic' | 'speaker' | 'section'; text: string }
 }
 
 export interface ShapedVerse {
@@ -42,7 +42,7 @@ export interface ShapedVerse {
   parts: VersePart[]
 }
 
-const HEAD_KINDS: Record<string, 'title' | 'acrostic' | 'speaker'> = {
+const HEAD_KINDS: Record<string, 'title' | 'acrostic' | 'speaker' | 'section'> = {
   'psalm-title': 'title',
   'psalm-acrostic-title': 'acrostic',
   speaker: 'speaker',
@@ -83,7 +83,7 @@ export function parseChapterHtml(html: string): ShapedVerse[] {
   // Where the stream is: inside a verse number, a label, a Selah.
   let inNumber = false
   let numberText = ''
-  let inHead: 'title' | 'acrostic' | 'speaker' | null = null
+  let inHead: 'title' | 'acrostic' | 'speaker' | 'section' | null = null
   let headText = ''
   let inSelah = false
 
@@ -144,11 +144,13 @@ export function parseChapterHtml(html: string): ShapedVerse[] {
 
     if (name === 'h4' || name === 'h3') {
       if (!close) {
-        inHead = cls.map((c) => HEAD_KINDS[c]).find(Boolean) ?? null
+        // Crossway's editorial section headings are a bare <h3> ("Jesus Calms a Storm").
+        inHead = cls.map((c) => HEAD_KINDS[c]).find(Boolean) ?? (name === 'h3' ? 'section' : null)
         headText = ''
       } else if (inHead) {
         const text = tidy(headText)
-        if (text) head = { kind: inHead, text }
+        // A psalm's own title outranks an editorial heading set just above it.
+        if (text && !(head && inHead === 'section')) head = { kind: inHead, text }
         inHead = null
         // A label always stands above a fresh line.
         breakTo(poetry ? 'stanza' : 'para')
