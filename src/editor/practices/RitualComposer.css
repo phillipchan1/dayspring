@@ -25,6 +25,7 @@
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   animation: rc-in 0.28s ease;
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 @keyframes rc-in {
   from { opacity: 0; }
@@ -279,7 +280,7 @@
 
 /* Desktop has no keyboard to yield to, so the question keeps its full size and
    the movement sits in a reading column in the middle of the screen. */
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .rc__bar { padding-top: 1.1rem; }
   .rc__pane { justify-content: center; }
   .rc__inner { flex: 0 0 auto; }

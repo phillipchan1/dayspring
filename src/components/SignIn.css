@@ -542,7 +542,7 @@ html[data-platform='mobile'] .signin__btn--secondary {
   max-width: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .center-screen.signin {
     justify-content: flex-start;
     align-items: center;
@@ -592,7 +592,7 @@ html[data-platform='mobile'] .center-screen.signin:focus-within {
   padding-bottom: max(28px, var(--safe-bottom), 28vh);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .center-screen.signin:focus-within {
     padding-bottom: max(28px, var(--safe-bottom), 28vh);
   }

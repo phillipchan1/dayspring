@@ -17,6 +17,7 @@ import {
   IconScripture,
 } from './navIcons'
 import { useRef, type ReactNode } from 'react'
+import { JournalFrame, type JournalFrameParts } from './JournalFrame'
 import type { JournalViewProps } from './journalViewProps'
 import { YouMenu } from './YouMenu'
 import { scrollToTop } from './scrollToTop'
@@ -33,12 +34,21 @@ import type { TabSurface } from './tabRoot'
  * on every other iPhone app, which is go back — see `back` below.
  */
 export function MobileJournal(props: JournalViewProps) {
+  return <JournalFrame parts={usePhoneFrame(props, true)}>{props.mainSlot}</JournalFrame>
+}
+
+/**
+ * The phone layout's header, bars and back-swipe, for `JournalFrame` to place.
+ * `shown` is false while the wide layout is up: the hooks still run, but the
+ * back-swipe must not listen.
+ */
+export function usePhoneFrame(props: JournalViewProps, shown: boolean): JournalFrameParts {
   const {
     entries, activeId, status, lastSavedAt, saveError,
     onNew, onLookBack, onScripture, onAltar, altarEnabled, onOpenSettings, onSync,
     userEmail, onLifeMap, onRitualThreads, hasWalkedARitual, concordanceEnabled,
     settings, updateSettings, focus,
-    onPages, onTabRoot, mainSlot,
+    onPages, onTabRoot,
     reflectionsActive, altarActive, scriptureActive, pagesActive, bulkActive, bulkCount, rangeSelectActive,
     entryReturn, onReturnFromEntry,
   } = props
@@ -81,7 +91,7 @@ export function MobileJournal(props: JournalViewProps) {
   const pushed = !!entryReturn && !canvasTaken
   const back = useSwipeToDismiss({
     onDismiss: () => onReturnFromEntry('swipe'),
-    enabled: touch && pushed,
+    enabled: shown && touch && pushed,
     threshold: 72,
     exit: true,
     // Dragging a selection handle is a horizontal gesture too, and pulling a
@@ -134,13 +144,14 @@ export function MobileJournal(props: JournalViewProps) {
         ? deriveTitle(activeEntry.body_markdown) || 'Untitled'
         : 'New entry'
 
-  return (
-    <div
-      className="app-shell"
-      {...back.handlers}
-      data-back-swipe={pushed ? 'true' : undefined}
-      data-dragging={back.dragging ? 'true' : undefined}
-      data-leaving={back.leaving ? 'true' : undefined}
+  return {
+    canvasTaken,
+    contentRef: canvasRef,
+    shell: {
+      ...back.handlers,
+      'data-back-swipe': pushed ? 'true' : undefined,
+      'data-dragging': back.dragging ? 'true' : undefined,
+      'data-leaving': back.leaving ? 'true' : undefined,
       // Fill the full screen with 100dvh (reaches the bottom edge on iOS
       // standalone). Only pin to the measured visual-viewport height while the
       // keyboard is up, so the bottom bar lifts above it — visualViewport.height
@@ -149,163 +160,136 @@ export function MobileJournal(props: JournalViewProps) {
       // The transform is written only while the finger has hold of it: a
       // permanent one would make this the containing block for every fixed
       // child (the FAB, the docked command bar) for the entire life of the app.
-      style={{
-        flexDirection: 'column',
+      style: {
         height: keyboardOpen && vh ? `${vh}px` : '100dvh',
         ...(back.dragX ? { transform: `translateX(${back.dragX}px)` } : null),
-      }}
-    >
-      {!focused && journalChrome && (
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            // 1.25rem sides, the same reading margin as the page below, so the
-            // date in the bar starts on the edge the first line does.
-            padding: 'max(0.5rem, env(safe-area-inset-top)) 1.25rem 0.5rem',
-            borderBottom: '1px solid var(--border-subtle)',
-          }}
-        >
-          {entryReturn ? (
-            <button
-              type="button"
-              className="journal-topbar__back"
-              onClick={() => onReturnFromEntry()}
-            >
-              ← {entryReturnLabel(entryReturn)}
-            </button>
-          ) : null}
-          <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              color: 'var(--text-bright)',
-              fontSize: '0.95rem',
-            }}
-          >
-            {heading}
-          </span>
-          <StatusCluster
-            status={status}
-            lastSavedAt={lastSavedAt}
-            saveError={saveError}
-            onSync={onSync}
-            persisted={!!activeId}
-          />
-        </header>
-      )}
-
-      <div
-        className={`journal-canvas${canvasTaken ? ' journal-canvas--reflections' : ''}`}
-        style={{ flex: 1, minHeight: 0 }}
+      },
+    },
+    header: focused || !journalChrome ? null : (
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          // 1.25rem sides, the same reading margin as the page below, so the
+          // date in the bar starts on the edge the first line does.
+          padding: 'max(0.5rem, env(safe-area-inset-top)) 1.25rem 0.5rem',
+          borderBottom: '1px solid var(--border-subtle)',
+        }}
       >
-        {journalChrome && (
-          <>
-            <div className="journal-horizon" aria-hidden />
-            <div className="journal-glow" aria-hidden />
-          </>
-        )}
-        <div
-          ref={canvasRef}
-          className="journal-canvas__content"
+        {entryReturn ? (
+          <button
+            type="button"
+            className="journal-topbar__back"
+            onClick={() => onReturnFromEntry()}
+          >
+            ← {entryReturnLabel(entryReturn)}
+          </button>
+        ) : null}
+        <span
           style={{
-            // 1.25rem sides: the 20pt reading margin iOS sets its own prose
-            // in. At 1rem the words ran to within a thumb's width of the glass.
-            padding: focused ? '0 1.25rem' : canvasTaken ? '0' : '2.5rem 1.25rem 1.25rem',
+            flex: 1,
+            minWidth: 0,
+            whiteSpace: 'nowrap',
             overflow: 'hidden',
-            // See DesktopJournal: the writing column scrolls through this.
-            ['--write-pad-top' as string]: focused ? '0px' : '2.5rem',
-            ['--write-pad-bottom' as string]: focused ? '0px' : '1.25rem',
+            textOverflow: 'ellipsis',
+            color: 'var(--text-bright)',
+            fontSize: '0.95rem',
           }}
         >
-          {mainSlot}
-        </div>
-      </div>
-
-      {/* While the keyboard is up, the command-accessory bar (rendered with the
-          editor) takes over the bottom; the global nav steps aside so we never
-          stack two bars. It returns the moment the keyboard drops. The bar and
-          FAB step aside while the drawer is open — it is its own context. */}
-      {!focused && !keyboardOpen && (
-        <>
-          {/* Perpetual New-entry button — the app's primary act, floated above
-              the bar so it's always in thumb reach without crowding the labeled
-              destinations below. */}
-          <button
-            className="mobile-fab"
-            onClick={onNew}
-            aria-label="New entry"
-            title={`New entry (${formatNewEntryShortcut()})`}
-          >
-            <IconNew size={26} />
-          </button>
-
-          {/* Permanent navigation — every destination reads as an icon over a
-              word so nothing is a guess. Focus mode lives with the writing
-              controls (it hides this bar, so it doesn't belong on it). */}
-          <nav className="mobile-bar mobile-bar--tabs" aria-label="Primary">
+          {heading}
+        </span>
+        <StatusCluster
+          status={status}
+          lastSavedAt={lastSavedAt}
+          saveError={saveError}
+          onSync={onSync}
+          persisted={!!activeId}
+        />
+      </header>
+    ),
+    // While the keyboard is up, the command-accessory bar (rendered with the
+    // editor) takes over the bottom; the global nav steps aside so we never
+    // stack two bars. It returns the moment the keyboard drops.
+    foot: focused || keyboardOpen ? null : (
+      <>
+        {/* Perpetual New-entry button — the app's primary act, floated above
+            the bar so it's always in thumb reach without crowding the labeled
+            destinations below. */}
+        <button
+          className="mobile-fab"
+          onClick={onNew}
+          aria-label="New entry"
+          title={`New entry (${formatNewEntryShortcut()})`}
+        >
+          <IconNew size={26} />
+        </button>
+        {/* Permanent navigation — every destination reads as an icon over a
+            word so nothing is a guess. Focus mode lives with the writing
+            controls (it hides this bar, so it doesn't belong on it). */}
+        <nav className="mobile-bar mobile-bar--tabs" aria-label="Primary">
+          <MobileTab
+            label="Journal"
+            onClick={tab('pages', pagesActive, onPages)}
+            active={pagesActive}
+            icon={<IconPages size={22} />}
+          />
+          <MobileTab
+            label="Ascent"
+            onClick={tab('reflections', reflectionsActive, onLookBack)}
+            active={reflectionsActive}
+            ember={dot.reflections && !reflectionsActive}
+            icon={<IconAscent size={22} />}
+          />
+          <MobileTab
+            label="Lamp"
+            onClick={tab('scripture', scriptureActive, onScripture)}
+            active={scriptureActive}
+            ember={dot.scripture && !scriptureActive}
+            icon={<IconScripture size={22} />}
+          />
+          {altarEnabled && (
             <MobileTab
-              label="Journal"
-              onClick={tab('pages', pagesActive, onPages)}
-              active={pagesActive}
-              icon={<IconPages size={22} />}
+              label="Altar"
+              onClick={tab('altar', altarActive, onAltar)}
+              active={altarActive}
+              ember={dot.altar && !altarActive}
+              icon={<IconAltar size={22} />}
             />
-            <MobileTab
-              label="Ascent"
-              onClick={tab('reflections', reflectionsActive, onLookBack)}
-              active={reflectionsActive}
-              ember={dot.reflections && !reflectionsActive}
-              icon={<IconAscent size={22} />}
-            />
-            <MobileTab
-              label="Lamp"
-              onClick={tab('scripture', scriptureActive, onScripture)}
-              active={scriptureActive}
-              ember={dot.scripture && !scriptureActive}
-              icon={<IconScripture size={22} />}
-            />
-            {altarEnabled && (
-              <MobileTab
-                label="Altar"
-                onClick={tab('altar', altarActive, onAltar)}
-                active={altarActive}
-                ember={dot.altar && !altarActive}
-                icon={<IconAltar size={22} />}
-              />
-            )}
-            {/*
-              The same "you" menu the rail carries. On a phone it opens upward
-              from the bar, which is why it needs the `--bar` placement — but it
-              is the same component, so the Life Map has one door and one set of
-              words on both platforms rather than drifting apart.
-            */}
-            <YouMenu
-              placement="bar"
-              userEmail={userEmail}
-              onLifeMap={onLifeMap}
-              onRitualThreads={onRitualThreads}
-              hasWalkedARitual={hasWalkedARitual}
-              onOpenSettings={onOpenSettings}
-              concordanceEnabled={concordanceEnabled}
-              labelsExpanded={false}
-            />
-          </nav>
-        </>
-      )}
-
-
+          )}
+          {/*
+            The same "you" menu the rail carries. On a phone it opens upward
+            from the bar, which is why it needs the `--bar` placement — but it
+            is the same component, so the Life Map has one door and one set of
+            words on both platforms rather than drifting apart.
+          */}
+          <YouMenu
+            placement="bar"
+            userEmail={userEmail}
+            onLifeMap={onLifeMap}
+            onRitualThreads={onRitualThreads}
+            hasWalkedARitual={hasWalkedARitual}
+            onOpenSettings={onOpenSettings}
+            concordanceEnabled={concordanceEnabled}
+            labelsExpanded={false}
+          />
+        </nav>
+      </>
+    ),
+    floating: (
       <WritingControls
         settings={settings}
         update={updateSettings}
         focus={focus}
         {...(journalChrome && !keyboardOpen ? { onEnterFocus: focus.enter } : {})}
       />
-    </div>
-  )
+    ),
+    // 1.25rem sides: the 20pt reading margin iOS sets its own prose in. At
+    // 1rem the words ran to within a thumb's width of the glass.
+    padding: focused ? '0 1.25rem' : canvasTaken ? '0' : '2.5rem 1.25rem 1.25rem',
+    writePadTop: focused ? '0px' : '2.5rem',
+    writePadBottom: focused ? '0px' : '1.25rem',
+  }
 }
 
 interface MobileTabProps {

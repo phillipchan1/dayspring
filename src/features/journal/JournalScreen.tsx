@@ -34,8 +34,7 @@ import { useGuestMode } from '@/context/GuestMode'
 import { useFocusMode } from './useFocusMode'
 import { useSettle } from './useSettle'
 import { useJournalShortcuts } from './useJournalShortcuts'
-import { DesktopJournal } from './DesktopJournal'
-import { MobileJournal } from './MobileJournal'
+import { AdaptiveJournal } from './AdaptiveJournal'
 import { SettingsPanel } from '@/features/settings/SettingsPanel'
 import { ShortcutsOverlay } from '@/features/shortcuts/ShortcutsOverlay'
 import { hasEditorSelection, isInEditor, shouldIgnoreTarget } from './keyboard'
@@ -3062,7 +3061,8 @@ export function JournalScreen({ userEmail, featureFlags }: JournalScreenProps) {
   return (
     <FeatureFlagProvider flags={featureFlags}>
       <>
-      {isMobile ? <MobileJournal {...viewProps} /> : <DesktopJournal {...viewProps} />}
+      {/* One tree at every size, so a fold never rebuilds the editor. */}
+      <AdaptiveJournal {...viewProps} />
 
       <ProcessingBanner
         onSeeAscent={() => {

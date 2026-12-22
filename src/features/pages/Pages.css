@@ -3453,7 +3453,7 @@ button.pg__sense-q:hover {
 }
 
 /* A phone: the date rides above the line, and there is no return key to name. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .pg-found__hit {
     grid-template-columns: 1fr auto;
   }
@@ -4313,11 +4313,11 @@ button.pg__sense-q:hover {
  * coarse pointer (see the `touch` note in PageReader.tsx), which makes Write
  * the ONLY way in, and it was styled like the desktop's secondary link: dim
  * text with no container, correct beside a cursor that can hover it, invisible
- * beside a finger that cannot. `(min-width: 768px)` is deliberately outside
- * the `max-width: 767px` block below, which already gives Write this same
+ * beside a finger that cannot. `(min-width: 640px)` is deliberately outside
+ * the `max-width: 639px` block below, which already gives Write this same
  * weight on a phone — this is the gap in between: wide AND coarse.
  */
-@media (pointer: coarse) and (min-width: 768px) {
+@media (pointer: coarse) and (min-width: 640px) {
   /*
    * One height for everything in the row — the frame's row, which is a 44px
    * target here (global.css) — and one size of type. Back and Write were
@@ -4491,12 +4491,12 @@ button.pg__sense-q:hover {
   --pg-out: 0;
   /* The page's side margin — the editor's, exactly, so a line breaks where it
      was written: DesktopJournal's 1.5rem, and MobileJournal's 1.25rem below
-     768px (the 20pt margin iOS gives its own prose). The wall's fluid
+     640px (the 20pt margin iOS gives its own prose). The wall's fluid
      clamp(1rem, 3vw, 2rem) missed both — 8px of extra measure on a phone,
      2px on a tablet — and either is enough to re-break a paragraph. */
   --read-gutter: 1.5rem;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .pg-read1 {
     --read-gutter: 1.25rem;
   }
@@ -4781,6 +4781,40 @@ button.pg__sense-q:hover {
  */
 .pg[data-reading-page='true'] .pg__wall-wrap {
   clip-path: inset(2px 0 0 0);
+}
+
+/*
+ * ── Facing pages: an iPhone Duo opened wide ────────────────────────────────
+ *
+ * The wall on the left of the fold and the open page on the right, so a page is
+ * a thing you can hold next to where it came from. Reading only: writing takes
+ * the whole screen, with nothing beside it.
+ *
+ * The fold is the middle of the SCREEN, not of this surface, which starts after
+ * the rail. Measured from the right, the rail's width never comes into it.
+ */
+.pg[data-facing='true'] {
+  --pg-leaf: calc(50vw - var(--safe-right));
+}
+.pg[data-facing='true'] .pg__wall-wrap {
+  align-self: flex-start;
+  inline-size: calc(100% - var(--pg-leaf));
+  pointer-events: auto;
+  /* The clip above hides the wall behind a page. Here it cut the top edge off
+     the outlined card. */
+  clip-path: none;
+}
+.pg[data-facing='true'] .pg-read1 {
+  inset-inline-start: auto;
+  inline-size: var(--pg-leaf);
+  border-inline-start: 1px solid var(--border-subtle);
+}
+.pg[data-facing='true'] .pg__grid {
+  padding-left: 0.75rem;
+}
+/* Nothing is under this page, so there is nothing to veil. */
+.pg[data-facing='true'] .pg-read1::before {
+  display: none;
 }
 
 .pg-read1__page {
@@ -5473,7 +5507,7 @@ button.pg__sense-q:hover {
  * phone treatment was quietly doing nothing. Anything added for narrow belongs
  * after everything it means to override.
  */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /*
    * The rail keeps its width for a thumb; what changes is how loud it is.
    *
@@ -6645,7 +6679,7 @@ button.pg__sense-q:hover {
   color: var(--accent);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* The count joins the two years it sits between: all three are facts about
      the archive, and facts are set in mono everywhere else on this surface. */
   .pg-stretch__count {
@@ -6829,7 +6863,7 @@ mark.read-drawn.is-lit { background: rgba(var(--scripture-gold), 0.42); }
  * random" glyph and the 14px month / season / year — get a finger's area without
  * getting any louder.
  */
-@media (pointer: coarse) and (min-width: 768px) {
+@media (pointer: coarse) and (min-width: 640px) {
   .pg__head-tools {
     min-block-size: var(--frame-bar-row);
   }

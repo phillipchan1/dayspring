@@ -3,7 +3,7 @@
  *
  * Both layouts are pure `JournalViewProps` consumers — state lives in
  * JournalScreen — so a pane is this literal plus a `mainSlot`. `useIsMobile()` is
- * a `(max-width: 767px)` media query, so which layout you get is decided purely
+ * a `(max-width: 639px)` media query, so which layout you get is decided purely
  * by the iframe's width: the desktop pane is rendered at 1280pt and picks up the
  * three-column shell (rail · entries · canvas), the phone pane at 420pt.
  */
@@ -21,7 +21,7 @@ export type DevicePane = 'desktop' | 'phone'
 
 /** True device viewports for each pane, in CSS points. */
 export const PANE_VIEWPORT: Record<DevicePane, { width: number; height: number }> = {
-  // Comfortably past the 767px breakpoint, and a realistic app window. Taller
+  // Comfortably past the 639px breakpoint, and a realistic app window. Taller
   // and narrower than a 16:10 laptop on purpose: the frame is portrait, and a
   // wide-short window leaves the composite floating in dead space it cannot grow
   // into (width is the binding constraint, so it can't simply be scaled up).

@@ -1240,7 +1240,7 @@ html[data-trial-banner='value'] {
   --trial-banner-h: 3.9rem;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .trial-banner {
     top: var(--safe-top);
     left: 0;
@@ -1263,7 +1263,7 @@ html[data-trial-banner='value'] {
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* left:50% + translateX(-50%) caps a fixed box's shrink-to-fit width at half
      the viewport, which wrapped the copy one word per line on a phone. Span
      the gutters instead and centre with auto margins. */

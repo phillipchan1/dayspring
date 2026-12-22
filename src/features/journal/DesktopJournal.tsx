@@ -1,10 +1,11 @@
 import { isTauri, MAC_TRAFFIC_INSET } from '@/lib/platform'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useMediaQuery, useRailIconsOnly } from '@/hooks/useMediaQuery'
 import { Rail } from './Rail'
 import { StatusCluster } from './StatusCluster'
 import { WritingControls } from './WritingControls'
 import { entryReturnLabel } from '@/lib/appHistory'
 import { BackChevron } from '@/components/BackChevron'
+import { JournalFrame, type JournalFrameParts } from './JournalFrame'
 import type { JournalViewProps } from './journalViewProps'
 
 // In the native macOS app the title bar is transparent (overlay style), so the
@@ -35,10 +36,15 @@ function formatBreadcrumb(iso: string): string {
  * away, so you keep the shape of the years around what you were looking for.
  */
 export function DesktopJournal(props: JournalViewProps) {
+  return <JournalFrame parts={useWideFrame(props)}>{props.mainSlot}</JournalFrame>
+}
+
+/** The wide layout's rail, top bar and controls, for `JournalFrame` to place. */
+export function useWideFrame(props: JournalViewProps): JournalFrameParts {
   const {
     entries, activeId, words, status, lastSavedAt, saveError,
     onNew, isNewEntry, onLookBack, onScripture, onAltar, altarEnabled, onLifeMap, onRitualThreads, hasWalkedARitual, onOpenSettings, onSync,
-    settings, updateSettings, focus, onPages, mainSlot,
+    settings, updateSettings, focus, onPages,
     reflectionsActive, altarActive, scriptureActive, pagesActive, lifeMapActive, bulkActive, bulkCount, rangeSelectActive,
     userEmail, concordanceEnabled,
     entryReturn, onReturnFromEntry,
@@ -46,6 +52,7 @@ export function DesktopJournal(props: JournalViewProps) {
   const focused = focus.active
   // An iPad without a trackpad. Same test the touch chrome uses (global.css).
   const touch = useMediaQuery('(pointer: coarse)')
+  const railIconsOnly = useRailIconsOnly()
   const activeEntry = entries.find((e) => e.id === activeId)
   const topbarLabel = bulkActive
     ? `${bulkCount} entries selected`
@@ -62,119 +69,90 @@ export function DesktopJournal(props: JournalViewProps) {
     reflectionsActive || altarActive || scriptureActive || pagesActive || lifeMapActive
   const journalChrome = !canvasTaken
 
-  return (
-    <div className="app-shell">
-      {!focused && (
-        <Rail
-          onNew={onNew}
-          pagesActive={pagesActive}
-          onPages={onPages}
-          lookBackActive={reflectionsActive}
-          onLookBack={onLookBack}
-          scriptureActive={scriptureActive}
-          onScripture={onScripture}
-          altarActive={altarActive}
-          onAltar={onAltar}
-          onLifeMap={onLifeMap}
-          onRitualThreads={onRitualThreads}
-          hasWalkedARitual={hasWalkedARitual}
-          userEmail={userEmail}
-          concordanceEnabled={concordanceEnabled}
-          altarEnabled={altarEnabled}
-          onOpenSettings={onOpenSettings}
-          labelsExpanded={settings.railLabels}
-          onToggleLabels={() => updateSettings({ railLabels: !settings.railLabels })}
-          nativeTopInset={NATIVE ? MAC_TRAFFIC_INSET.railTop : undefined}
-        />
-      )}
-
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        {!focused && journalChrome && (
-          <header
-            // In the frame Pages uses, so the way back from a page you are
-            // writing sits exactly where the way back from a page you are
-            // reading does (see `--frame-*` in global.css). The Mac clearance
-            // comes from `--frame-bar-top` now, not an inline style.
-            className="journal-topbar journal-topbar--frame"
-            // No native title bar (overlay style), so the top bar doubles as the
-            // window drag handle. Buttons/inputs inside lack the attribute, so
-            // they stay clickable — Tauri only drags when the target itself has it.
-            data-tauri-drag-region
-          >
-            <div className="journal-topbar__lead" data-tauri-drag-region>
-              {entryReturn ? (
-                <button
-                  type="button"
-                  className="journal-topbar__back"
-                  // Says where it goes — "Ascent · October 2026", not just "Ascent" —
-                  // and what else does the same thing.
-                  title={`Back to ${entryReturnLabel(entryReturn)} (Esc · ⌘[)`}
-                  onClick={() => onReturnFromEntry()}
-                >
-                  <BackChevron />
-                  {entryReturnLabel(entryReturn)}
-                </button>
-              ) : null}
-              <span className="journal-topbar__label">{topbarLabel}</span>
-            </div>
-            <div className="journal-topbar__actions">
-              <StatusCluster
-                status={status}
-                lastSavedAt={lastSavedAt}
-                saveError={saveError}
-                onSync={onSync}
-                persisted={!!activeId}
-                leading={<span>{words} {words === 1 ? 'word' : 'words'}</span>}
-              />
-              <button className="nav-btn" onClick={focus.enter} title="Focus mode (⌘⏎)">
-                Focus
-              </button>
-            </div>
-          </header>
-        )}
-
-        <div
-          className={`journal-canvas${canvasTaken ? ' journal-canvas--reflections' : ''}`}
-          style={{ flex: 1, minHeight: 0 }}
-        >
-          {journalChrome && (
-            <>
-              <div className="journal-horizon" aria-hidden />
-              <div className="journal-glow" aria-hidden />
-            </>
-          )}
-          <div
-            className="journal-canvas__content"
-            style={{
-              padding: focused
-                ? '0 1.5rem'
-                : canvasTaken
-                  ? '0'
-                  : '4rem 1.5rem 2.5rem',
-              overflow: 'hidden',
-              // The same breathing room, handed to the writing column, which
-              // puts it inside its scroller instead (global.css).
-              ['--write-pad-top' as string]: focused ? '0px' : '4rem',
-              ['--write-pad-bottom' as string]: focused ? '0px' : '2.5rem',
-            }}
-          >
-            {mainSlot}
-          </div>
+  return {
+    canvasTaken,
+    rail: focused ? null : (
+      <Rail
+        onNew={onNew}
+        pagesActive={pagesActive}
+        onPages={onPages}
+        lookBackActive={reflectionsActive}
+        onLookBack={onLookBack}
+        scriptureActive={scriptureActive}
+        onScripture={onScripture}
+        altarActive={altarActive}
+        onAltar={onAltar}
+        onLifeMap={onLifeMap}
+        onRitualThreads={onRitualThreads}
+        hasWalkedARitual={hasWalkedARitual}
+        userEmail={userEmail}
+        concordanceEnabled={concordanceEnabled}
+        altarEnabled={altarEnabled}
+        onOpenSettings={onOpenSettings}
+        labelsExpanded={settings.railLabels && !railIconsOnly}
+        onToggleLabels={railIconsOnly ? undefined : () => updateSettings({ railLabels: !settings.railLabels })}
+        nativeTopInset={NATIVE ? MAC_TRAFFIC_INSET.railTop : undefined}
+      />
+    ),
+    header: focused || !journalChrome ? null : (
+      <header
+        // In the frame Pages uses, so the way back from a page you are
+        // writing sits exactly where the way back from a page you are
+        // reading does (see `--frame-*` in global.css). The Mac clearance
+        // comes from `--frame-bar-top` now, not an inline style.
+        className="journal-topbar journal-topbar--frame"
+        // No native title bar (overlay style), so the top bar doubles as the
+        // window drag handle. Buttons/inputs inside lack the attribute, so
+        // they stay clickable — Tauri only drags when the target itself has it.
+        data-tauri-drag-region
+      >
+        <div className="journal-topbar__lead" data-tauri-drag-region>
+          {entryReturn ? (
+            <button
+              type="button"
+              className="journal-topbar__back"
+              // Says where it goes — "Ascent · October 2026", not just "Ascent" —
+              // and what else does the same thing.
+              title={`Back to ${entryReturnLabel(entryReturn)} (Esc · ⌘[)`}
+              onClick={() => onReturnFromEntry()}
+            >
+              <BackChevron />
+              {entryReturnLabel(entryReturn)}
+            </button>
+          ) : null}
+          <span className="journal-topbar__label">{topbarLabel}</span>
         </div>
-      </main>
-
-      {/*
-        On an iPad the corner carries Focus, as it does on the phone. The top
-        bar's "Focus" reads as one more word in its status line, and the corner
-        is where a finger already finds the appearance toggle. A pointer keeps
-        the top bar and ⌘⏎.
-      */}
+        <div className="journal-topbar__actions">
+          <StatusCluster
+            status={status}
+            lastSavedAt={lastSavedAt}
+            saveError={saveError}
+            onSync={onSync}
+            persisted={!!activeId}
+            leading={<span>{words} {words === 1 ? 'word' : 'words'}</span>}
+          />
+          <button className="nav-btn" onClick={focus.enter} title="Focus mode (⌘⏎)">
+            Focus
+          </button>
+        </div>
+      </header>
+    ),
+    /*
+     * On an iPad the corner carries Focus, as it does on the phone. The top
+     * bar's "Focus" reads as one more word in its status line, and the corner
+     * is where a finger already finds the appearance toggle. A pointer keeps
+     * the top bar and ⌘⏎.
+     */
+    floating: (
       <WritingControls
         settings={settings}
         update={updateSettings}
         focus={focus}
         {...(touch && journalChrome ? { onEnterFocus: focus.enter } : {})}
       />
-    </div>
-  )
+    ),
+    padding: focused ? '0 1.5rem' : canvasTaken ? '0' : '4rem 1.5rem 2.5rem',
+    writePadTop: focused ? '0px' : '4rem',
+    writePadBottom: focused ? '0px' : '2.5rem',
+  }
 }

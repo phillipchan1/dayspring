@@ -39,7 +39,8 @@ interface RailProps {
   /** The Concordance drawer is still flag-gated; the menu hides its row when off. */
   concordanceEnabled: boolean
   labelsExpanded: boolean
-  onToggleLabels: () => void
+  /** Absent where there is no room for labels, and the toggle goes with it. */
+  onToggleLabels?: (() => void) | undefined
   /** macOS traffic-light top clearance under Tauri's overlay title bar. */
   nativeTopInset?: string | undefined
 }
@@ -185,10 +186,9 @@ export function Rail({
           concordanceEnabled={concordanceEnabled}
           labelsExpanded={labelsExpanded}
         />
-        <RailToggle
-          labelsExpanded={labelsExpanded}
-          onToggle={onToggleLabels}
-        />
+        {onToggleLabels ? (
+          <RailToggle labelsExpanded={labelsExpanded} onToggle={onToggleLabels} />
+        ) : null}
       </div>
     </nav>
   )

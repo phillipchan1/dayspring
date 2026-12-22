@@ -352,7 +352,7 @@ a[href] {
 
 /* Must come *after* [data-has-preview] above: same specificity (0,2,0), so
    source order decides — and on a phone essentially every row has a preview. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .entry-row,
   .entry-row[data-has-preview='true'] {
     padding: 10px;
@@ -529,7 +529,7 @@ a[href] {
 
 /* Phone drawer: everything here is sized for a mouse in the desktop sidebar.
    Give each control a thumb-sized target and lift the type off the floor. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .entry-list__head {
     padding: 12px 10px 10px;
   }
@@ -2295,9 +2295,9 @@ textarea,
     touch-action: manipulation;
   }
 }
-/* Phones already size entry rows at ≤767px; this lifts the iPad/desktop list
+/* Phones already size entry rows at ≤639px; this lifts the iPad/desktop list
    without shrinking the phone's larger rows. */
-@media (pointer: coarse) and (min-width: 768px) {
+@media (pointer: coarse) and (min-width: 640px) {
   /*
    * THE FRAME, for a finger (see `--frame-*` and `--bar-*` on :root).
    *
@@ -2612,6 +2612,13 @@ textarea,
   align-items: center;
   gap: 1rem;
 }
+/* Tight (an iPhone Duo opened wide, less its camera strip): the ends take what
+   they need and the switch centres in the rest, so the When is never cut off. */
+@media (max-width: 1099px) {
+  .frame-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
 .frame-bar__lead {
   display: flex;
   align-items: center;
@@ -2666,7 +2673,7 @@ textarea,
   margin-inline: auto;
   padding: 2.5rem var(--frame-pad) 5rem;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* The mobile shell hides its own safe-area header on these surfaces, so the
      status-bar gap is the room's to keep — and the tab bar and the + button
      cover the foot of it. */
@@ -2731,6 +2738,8 @@ textarea,
 }
 .room-head__when {
   align-self: stretch;
+  /* Full width on a phone; on a folded tablet bar, still a hand's span. */
+  max-inline-size: 30rem;
   margin-top: 1.1rem;
 }
 .room-head__what {
@@ -2767,7 +2776,7 @@ textarea,
 }
 /* A phone has no room for a label, its note and a hairline on one line: the
    note drops under the label, the hairline stays beside it. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .room-rule {
     flex-wrap: wrap;
     row-gap: 0.3rem;
@@ -3164,14 +3173,37 @@ textarea,
 }
 
 /* The wide layout clears the status bar at the shell, once.
-   An iPad is wider than the 767px breakpoint, so it gets the desktop layout —
+   An iPad is wider than the 639px breakpoint, so it gets the desktop layout —
    rail, top bar, Pages header — none of which had ever needed a top inset,
    because the Mac and the web report 0. On iPadOS the shell draws under a 24pt
    status bar (viewport-fit=cover), and App Review cited text overlapping it
    under Guideline 4.0 on 2026-09-21 (iPad Air 11" M3). The phone layout pads
    its own header, so this stays out of its way. 0px everywhere else.
-   --trial-banner-h is the strip TrialBanner occupies while it is showing. */
-@media (min-width: 768px) {
+   --trial-banner-h is the strip TrialBanner occupies while it is showing.
+
+   The sides are cleared here too, for both layouts. An iPhone Duo keeps its
+   status bar and camera down one side, so the insets are lopsided and never
+   assumed to match. 0px on every upright iPhone, iPad and Mac. */
+.app-shell {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+/* The words stop at the camera strip; the light behind them does not. The boxes
+   that clip a room's glow reach out under the strip and the room pads its own
+   contents back in, or the glow ends in a hard line down the side of the
+   screen. (The content wrapper cannot do the padding: its own is set inline.) */
+.journal-canvas.journal-canvas {
+  margin-right: calc(-1 * var(--safe-right));
+  padding-right: var(--safe-right);
+}
+.journal-canvas__content:has(> :is(.altar, .scripture, .ascent, .pg)) {
+  margin-right: calc(-1 * var(--safe-right));
+}
+.journal-canvas__content > :is(.altar, .scripture, .ascent, .pg) {
+  box-sizing: border-box;
+  padding-right: var(--safe-right);
+}
+@media (min-width: 640px) {
   .app-shell {
     padding-top: calc(var(--safe-top) + var(--trial-banner-h, 0px));
   }
@@ -3350,7 +3382,7 @@ html[data-settled] .app-shell::before {
 .focus-controls {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));
-  right: max(0.75rem, env(safe-area-inset-right));
+  right: calc(0.75rem + var(--safe-right));
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -3376,7 +3408,7 @@ html[data-focus-mode] .focus-controls {
 .focus-controls--docked {
   top: auto;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
-  right: max(1.25rem, env(safe-area-inset-right));
+  right: calc(1.25rem + var(--safe-right));
   padding: 0.22rem;
   opacity: 0.48;
   background: color-mix(in srgb, var(--bg-elevated) 52%, transparent);
@@ -3398,10 +3430,10 @@ html[data-focus-mode] .focus-controls {
  * clear. Beside the disc it shares the band every surface already keeps free
  * (`--mobile-chrome-h`), vertically centred on the disc.
  */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .focus-controls--docked {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem + (52px - 3.25rem) / 2);
-    right: calc(max(1.1rem, env(safe-area-inset-right)) + 52px + 0.6rem);
+    right: calc((1.1rem + var(--safe-right)) + 52px + 0.6rem);
   }
   .focus-controls--docked .appearance-icon-btn {
     width: 2.75rem;
@@ -3443,11 +3475,11 @@ html[data-focus-mode] .focus-controls {
  * the pane, which errs to the left and so can never re-collide.
  */
 html[data-chapter-pane] .focus-controls {
-  right: calc(max(0.75rem, env(safe-area-inset-right)) + min(38%, 26rem));
+  right: calc((0.75rem + var(--safe-right)) + min(38%, 26rem));
 }
 
 html[data-chapter-pane] .focus-controls--docked {
-  right: calc(max(1.25rem, env(safe-area-inset-right)) + min(38%, 26rem));
+  right: calc((1.25rem + var(--safe-right)) + min(38%, 26rem));
 }
 
 /* Stacked, the pane is full width along the bottom and there is no column to
@@ -4481,7 +4513,7 @@ html[data-chapter-pane] .focus-controls--docked {
    surface. Sits above the bar, clear of the writing-controls cluster. */
 .mobile-fab {
   position: fixed;
-  right: max(1.1rem, env(safe-area-inset-right));
+  right: calc(1.1rem + var(--safe-right));
   bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
   z-index: 45;
   display: inline-flex;
@@ -4568,7 +4600,7 @@ html[data-chapter-pane] .focus-controls--docked {
 }
 
 /* Mobile: a bottom sheet that rises from the edge and goes back down it. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-scrim {
     align-items: flex-end;
     padding: 0;
@@ -4588,6 +4620,7 @@ html[data-chapter-pane] .focus-controls--docked {
     /* The sheet owns vertical gestures; the body opts back in via its own
        overflow-y. Without this iOS scrolls the page behind the drag. */
     touch-action: pan-y;
+    padding-inline: var(--safe-left) var(--safe-right);
   }
   .settings-modal[data-state='closing'] {
     animation: ds-sheet-fall var(--dur-exit) var(--ease-exit) forwards;
@@ -4599,7 +4632,7 @@ html[data-chapter-pane] .focus-controls--docked {
 .settings-grabber {
   display: none;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-grabber {
     display: flex;
     align-items: center;
@@ -4633,7 +4666,7 @@ html[data-chapter-pane] .focus-controls--docked {
   border-right: 1px solid var(--glass-border);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-nav {
     flex: 0 0 auto;
     flex-direction: row;
@@ -4656,7 +4689,7 @@ html[data-chapter-pane] .focus-controls--docked {
   letter-spacing: 0.01em;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-nav__brand {
     display: none;
   }
@@ -4698,7 +4731,7 @@ html[data-chapter-pane] .focus-controls--docked {
   background: var(--accent);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* Icon stacked over its word, so all five tabs fit a phone without scrolling.
      The active state is carried by the pill background, not the rail's sliding
      accent bar — which is why ::before is hidden rather than re-pointed. */
@@ -4747,7 +4780,7 @@ html[data-chapter-pane] .focus-controls--docked {
   border-bottom: 1px solid var(--glass-border);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-main__head {
     padding: 0.8rem 1rem;
     border-bottom: none;
@@ -4762,7 +4795,7 @@ html[data-chapter-pane] .focus-controls--docked {
   color: var(--text-bright);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-main__title {
     font-size: 1rem;
   }
@@ -4780,7 +4813,7 @@ html[data-chapter-pane] .focus-controls--docked {
   animation: tab-fade var(--dur-base) var(--ease-out) both;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-main__body {
     padding: 1rem;
     padding-bottom: max(1rem, var(--safe-bottom));
@@ -4798,7 +4831,7 @@ html[data-chapter-pane] .focus-controls--docked {
   max-width: var(--settings-content-max);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .settings-stack {
     max-width: none;
     gap: 1.2rem;
@@ -5750,11 +5783,11 @@ html[data-chapter-pane] .focus-controls--docked {
 }
 
 /* NOTE: the old `@media (max-width: 720px)` block that used to live here has
-   been folded into the `max-width: 767px` rules above. It sat *after* them at
+   been folded into the `max-width: 639px` rules above. It sat *after* them at
    equal specificity, so its `.settings-modal { height: min(90vh, 46rem) }`
    silently beat the intended `height: 100dvh` — on any iPhone that pinned the
    sheet to 736px inside a bottom-anchored full-screen scrim, leaving a dead
-   band of blurred scrim above it. Keep settings breakpoints at 767px so they
+   band of blurred scrim above it. Keep settings breakpoints at 639px so they
    fire exactly when useIsMobile() does. */
 
 /* ── Desktop update prompt (Tauri) ─────────────────────────────────────────
@@ -5953,7 +5986,7 @@ html[data-chapter-pane] .focus-controls--docked {
   gap: 0.5rem;
 }
 /* Phone: sit above the bottom nav bar instead of on top of it. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .feedback-widget {
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
@@ -6131,7 +6164,7 @@ html[data-chapter-pane] .focus-controls--docked {
   align-items: stretch;
   gap: 0;
   max-width: none;
-  padding: 0 0 env(safe-area-inset-bottom);
+  padding: 0 var(--safe-right) env(safe-area-inset-bottom) var(--safe-left);
   overflow: hidden;
   border: 0.5px solid var(--border);
   border-left: none;

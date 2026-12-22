@@ -128,6 +128,7 @@ export function PageReader({
   onEdit,
   onRitualThread,
   onBack,
+  beside = false,
   onAround,
   newer,
   older,
@@ -176,6 +177,8 @@ export function PageReader({
   onRitualThread?: (practice: string) => void
   /** Back to the list this page was opened from. */
   onBack: () => void
+  /** The page is beside the wall rather than over it (iPhone Duo). */
+  beside?: boolean | undefined
   /**
    * The wall around this page — what else was going on then.
    *
@@ -238,7 +241,9 @@ export function PageReader({
   const touch = useMediaQuery('(pointer: coarse)')
   const back = useEdgeSwipeBack({
     onBack,
-    enabled: touch,
+    // Beside the wall there is nothing under the page to go back to, and its
+    // leading edge is the fold, in the middle of the screen.
+    enabled: touch && !beside,
     // Dragging a selection handle is a horizontal gesture too, and copying a
     // sentence out of a page is the other thing this view is for.
     guard: () => {

@@ -357,6 +357,7 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  padding-right: var(--safe-right);
 }
 
 .scripture-book--open {
@@ -738,7 +739,7 @@
   opacity: 1;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .scripture-book__inner {
     padding: calc(2rem + var(--safe-top)) 1.4rem var(--mobile-chrome-h);
   }

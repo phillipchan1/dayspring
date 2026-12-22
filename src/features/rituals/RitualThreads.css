@@ -128,7 +128,7 @@
   }
 }
 
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 639px), (pointer: coarse) {
   .rt-push {
     animation: none;
   }

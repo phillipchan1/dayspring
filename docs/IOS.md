@@ -349,3 +349,36 @@ purchase, but only if we never steer users off-platform to buy:
 - [ ] A Stripe subscriber signing in on iPhone is entitled with no paywall shown
 - [ ] An Apple subscriber on web/desktop sees "manage in App Store", never the Stripe portal
 - [ ] `/api/stripe/checkout` returns 409 `managed_by_apple` for an Apple-billed account
+
+## iPhone Duo
+
+| Pose | Points | Safe area (top / right / bottom / left) | Layout |
+|---|---|---|---|
+| Closed | 466 × 678 | 0 / 84 / 34 / 0 | Phone: tab bar, one column |
+| Open, wide | 951 × 669 | 0 / 84 / 34 / 0 | Rail |
+| Open, upright | 669 × 951 | 82 / 0 / 34 / 0 | Rail, icons only; room controls under the title |
+
+Measured on the iPhone Duo simulator (iOS 27.3, SDK 27.3) in a bare WKWebView app, not in
+the Tauri build. Half-folded reports the same as open. Turned either way, the strip stays on
+the right. A portrait-only orientation list does not stop the inner display going wide.
+
+- The phone/rail line is **639px**, in `useIsMobile()` and every matching media query.
+- Folding must never remount the editor. `JournalFrame` is one tree for both layouts,
+  and `JournalFrame.test.ts` folds it to check.
+- The status bar and camera can sit down one side, so left and right insets differ.
+  Use `--safe-left` / `--safe-right`, never assume they match.
+- Preview: `?__preview=screens&surface=editor` at the sizes above.
+
+**Not done: the native build.** Filling the inner display needs the iOS 27.1 SDK or
+later. Apps built with an iOS 27 SDK must adopt the UIScene lifecycle, and the pinned
+`tao` 0.35.3 is reported to crash at launch there (tauri-apps/tao#1340). Upgrade Tauri
+and test on a Duo simulator before CI's Xcode moves to 27.
+
+### Facing pages
+
+Opened wide, Pages puts the wall left of the fold and the open page right of it
+(`useFacingPages`, `data-facing` on `.pg`). Reading only: Write still takes the
+whole screen. The app cannot ask WebKit about the hinge, so this goes by shape
+(landscape touch screen, 900-999 wide, 600 or taller) and assumes the fold is the
+middle of the
+screen. UIKit reports the hinge's angle (`UIHinge`) but not its position.

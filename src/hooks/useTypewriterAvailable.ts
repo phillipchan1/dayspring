@@ -68,7 +68,7 @@ export function useTypewriterAvailable(): boolean {
 
 /** The rule on its own, so every device can be written down in a test. */
 export function canTypewrite(device: {
-  /** Phone-width viewport (< 768px). */
+  /** Phone-width viewport (< 640px). */
   isMobile: boolean
   /** The primary pointer is a finger. */
   coarsePointer: boolean

@@ -62,7 +62,7 @@ plist_set_string NSLocationWhenInUseUsageDescription "Dayspring can remember whe
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string dayspring" "$PLIST"
 
-# iPhone is portrait-only: landscape is 874pt wide, over useIsMobile()'s 767px
+# iPhone is portrait-only: landscape is 874pt wide, over useIsMobile()'s 639px
 # breakpoint, so the desktop rail-plus-two-panes layout would render on a
 # 874x402 phone screen. iPad is wide enough for that layout by design.
 /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" 2>/dev/null || true

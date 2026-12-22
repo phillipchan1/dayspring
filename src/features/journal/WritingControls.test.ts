@@ -58,7 +58,7 @@ const pill = (root: HTMLElement, label: string) =>
  */
 function stubDevice({ phone = false, coarse = false } = {}) {
   window.matchMedia = ((query: string) => ({
-    matches: query.includes('max-width: 767px') ? phone : query.includes('pointer: coarse') ? coarse : false,
+    matches: query.includes('max-width: 639px') ? phone : query.includes('pointer: coarse') ? coarse : false,
     media: query,
     addEventListener: noop,
     removeEventListener: noop,

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import {
+  describe,
+  expect,
+  it } from 'vitest'
 import {
   CARD_CHROME_PX,
   cardHeightFor,
@@ -14,6 +17,7 @@ import {
   wheelZoomDelta,
   ZOOM_MAX,
   ZOOM_MIN,
+  specBeside,
 } from './zoom'
 
 const FIELDS = ['minWidth', 'cardHeight', 'gap', 'lines'] as const
@@ -341,5 +345,19 @@ describe('cardHeightFor', () => {
   it('falls back to the band before anything has been measured', () => {
     const spec = specForZoom(0.5)
     expect(cardHeightFor(spec, 0)).toBe(spec.cardHeight)
+  })
+})
+
+describe('the wall beside an open page', () => {
+  const cols = (w: number, spec = specBeside(PAGES_ZOOM_DEFAULT)) =>
+    Math.min(spec.maxCols, Math.floor((w + spec.gap) / (spec.minWidth + spec.gap)))
+
+  it('holds two columns on half an iPhone Duo, camera strip included', () => {
+    expect(cols(332)).toBe(2)
+    expect(cols(276)).toBe(2)
+  })
+
+  it('leaves rows as rows', () => {
+    expect(specBeside(ROWS_ZOOM - 0.01)).toEqual(specForZoom(ROWS_ZOOM - 0.01))
   })
 })

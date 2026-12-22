@@ -36,7 +36,7 @@ interface Props {
  * gives the 42rem measure its full width — so the column is most of the window
  * and survives the scale down.
  *
- * Both are above the 767px mobile breakpoint, so both lay out as the desktop
+ * Both are above the 639px mobile breakpoint, so both lay out as the desktop
  * three-column shell. A narrower one would silently render the phone app.
  *
  * The HEIGHT is set by the palette, not by taste. The menu is ~370pt tall and

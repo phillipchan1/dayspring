@@ -6,7 +6,7 @@
  * right for a gallery thumbnail and useless for checking a layout: the bars,
  * the rail, the tab bar and the gutters between them are exactly what goes
  * wrong from one device to the next. This renders the shell the app would pick
- * at this width (`useIsMobile`, the same 767px switch JournalScreen uses), with
+ * at this width (`useIsMobile`, the same 639px switch JournalScreen uses), with
  * the surface in its slot, so a screenshot sweep across phone, iPad and desktop
  * sizes sees what a person sees.
  *
@@ -31,8 +31,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppNavigationProvider, useAppNavigation } from '@/context/AppNavigation'
 import { FeatureFlagProvider } from '@/features/flags'
-import { DesktopJournal } from '@/features/journal/DesktopJournal'
-import { MobileJournal } from '@/features/journal/MobileJournal'
+import { AdaptiveJournal } from '@/features/journal/AdaptiveJournal'
 import { AscentView } from '@/features/ascent/AscentView'
 import '@/features/ascent/Ascent.css'
 import { AltarView } from '@/features/altar/AltarView'
@@ -40,7 +39,6 @@ import { ScriptureView } from '@/features/scripture/ScriptureView'
 import { PagesView } from '@/features/pages/PagesView'
 import { SettingsPanel } from '@/features/settings/SettingsPanel'
 import { entryReturnFromState, type SettingsTab } from '@/lib/appHistory'
-import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useSettings } from '@/hooks/useSettings'
 import { EDITOR_FONT_VARS, settingsStore } from '@/lib/settings'
 import { isLightTheme, THEMES, type ThemeId } from '@/lib/resolveTheme'
@@ -113,8 +111,6 @@ function Summit({ children }: { children: React.ReactNode }) {
  * (a history pop); the shell's own top bar draws the Back control from the ticket.
  */
 function AscentTrip() {
-  const isMobile = useIsMobile()
-  const Shell = isMobile ? MobileJournal : DesktopJournal
   const { state, go, back } = useAppNavigation()
   const reading = state.surface === 'journal' && state.entryId !== null
 
@@ -156,7 +152,7 @@ function AscentTrip() {
     <AscentView onOpenEntry={openEntry} />
   )
   return (
-    <Shell
+    <AdaptiveJournal
       {...journalProps(slot, reading ? {} : { reflectionsActive: true })}
       entryReturn={state.entryReturn}
       onReturnFromEntry={back}
@@ -165,8 +161,6 @@ function AscentTrip() {
 }
 
 function Screen({ surface, tab }: { surface: Surface; tab: SettingsTab }) {
-  const isMobile = useIsMobile()
-  const Shell = isMobile ? MobileJournal : DesktopJournal
   if (surface === 'ascent-trip') return <AscentTrip />
 
   let slot: React.ReactNode
@@ -194,7 +188,7 @@ function Screen({ surface, tab }: { surface: Surface; tab: SettingsTab }) {
       slot = editorSlot()
   }
 
-  const shell = <Shell {...journalProps(slot, active)} />
+  const shell = <AdaptiveJournal {...journalProps(slot, active)} />
   return (
     <>
       {surface === 'summit' ? <Summit>{shell}</Summit> : shell}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useBarFolds, useIsMobile } from '@/hooks/useMediaQuery'
 
 /**
  * The frame's top bar, for a surface that has no bar of its own — Lamp, Altar
@@ -25,7 +25,8 @@ import { useIsMobile } from '@/hooks/useMediaQuery'
  *
  * Desktop only. On a phone these surfaces are tabs with their own top inset,
  * and the tab bar already says where you are; the room folds these controls
- * into its masthead instead (`RoomHead`).
+ * into its masthead instead (`RoomHead`). A narrow tablet keeps the bar and the
+ * name, and folds the controls the same way (`useBarFolds`).
  */
 export function SurfaceBar({
   label,
@@ -41,6 +42,7 @@ export function SurfaceBar({
   children?: ReactNode
 }) {
   const narrow = useIsMobile()
+  const folds = useBarFolds()
   if (narrow) return null
   return (
     // The Mac window's drag handle, as the editor's bar is — the native title
@@ -48,7 +50,7 @@ export function SurfaceBar({
     <header className="frame-bar" data-tauri-drag-region>
       <div className="frame-bar__lead" data-tauri-drag-region>
         <span className="frame-bar__label">{label}</span>
-        {what ? (
+        {what && !folds ? (
           <>
             <span className="frame-bar__sep" aria-hidden />
             {what}
@@ -56,11 +58,11 @@ export function SurfaceBar({
         ) : null}
       </div>
       <div className="frame-bar__how" data-tauri-drag-region>
-        {how}
+        {folds ? null : how}
       </div>
       <div className="frame-bar__actions" data-tauri-drag-region>
         {children}
-        {when}
+        {folds ? null : when}
       </div>
     </header>
   )

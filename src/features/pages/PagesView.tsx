@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useFacingPages, useIsMobile } from '@/hooks/useMediaQuery'
 import { SurfaceLoader } from '@/components/SurfaceLoader'
 import { fetchAnniversarySenses, type AnniversarySense } from '@/lib/echoes'
 import { buildFacts } from './weather'
@@ -157,6 +157,9 @@ interface Props {
   updateSettings: (patch: Partial<Settings>) => void
 }
 
+/** A pinch does nothing to a wall that is standing beside a page. */
+const noZoom = () => {}
+
 /**
  * PAGES — the read surface.
  *
@@ -266,6 +269,7 @@ export function PagesView({
    * a preference that could no longer change anything.
    */
   const narrow = useIsMobile()
+  const facingPages = useFacingPages()
   const zoom = settings.pagesZoom
   const setZoom = (next: number) => updateSettings({ pagesZoom: clampZoom(next) })
 
@@ -1301,9 +1305,19 @@ export function PagesView({
   const canvasIsOrder = !(anyLit && shown.length === 0) && reading === 'order'
   const volumeShown = canvasIsOrder && volumesOn && openVolume !== null ? volumes[openVolume - 1] : undefined
   const shelfShown = onShelf || (volumeShown !== undefined && volumeFrom !== 'wall')
+  /*
+   * An iPhone Duo opened wide: the wall on one side of the fold, the open page
+   * on the other, and both of them live. Only the wall does this. A volume or
+   * the shelf is a place of its own, and its page still opens over it.
+   */
+  const facing = facingPages && openPage !== null && canvasIsOrder && !shelfShown && volumeShown === undefined
 
   return (
-    <div className="pg" data-reading-page={openPage ? 'true' : undefined}>
+    <div
+      className="pg"
+      data-reading-page={openPage ? 'true' : undefined}
+      data-facing={facing ? 'true' : undefined}
+    >
       <div className="pg__head-wrap">
         <div className="pg__inner pg__inner--head">
 
@@ -1572,13 +1586,14 @@ export function PagesView({
           <PageWall
             entries={wallEntries}
             zoom={zoom}
-            onZoom={setZoom}
+            onZoom={facing ? noZoom : setZoom}
+            beside={facing}
             narrow={narrow}
             markQuotes={markQuotes}
             lit={onlyLit ? null : lit}
             match={match}
             facetIndex={facetIndex}
-            activeId={activeId}
+            activeId={facing ? openPage.id : activeId}
             // An echo is a page out of its own order. Interleaving one while the
             // wall is already rearranged — dimmed by a subject, or folded to a
             // single month — would make the arrangement impossible to read.
@@ -1662,6 +1677,7 @@ export function PagesView({
           <PageReader
             bar={narrow ? readerBar : null}
             entry={openPage}
+            beside={facing}
             markQuotes={markQuotes.get(openPage.id) ?? []}
             markings={openMarkings}
             match={match}
