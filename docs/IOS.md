@@ -318,13 +318,10 @@ the Duo it keeps running through every pose.
   0.2.1 has one. `swift-rs` repairs it only when `llvm-tools` is installed; without it,
   expect a link error for `_init_plugin_purchases`.
 
-**CI is still on Xcode 26.6**, the default on `macos-latest` (checked 2026-12-21). That
-label moves by itself, so pin it. To ship an iOS 27 SDK build, in `ios-release.yml`:
-
-1. Set `runs-on: xcode-27` and select an exact version, e.g.
-   `sudo xcode-select -s /Applications/Xcode_27.3.app` (the image's default is 27.1).
-2. Add `components: llvm-tools` to the Rust step.
-3. Update `scripts/guard-public-ci.allowlist.json`, which hashes the workflow steps.
+**CI is pinned** to the `xcode-27` runner with Xcode 27.3 selected in `ios-release.yml`,
+because `macos-latest` changes Xcode by itself. When moving it, change the
+`select-xcode` step, then run `node scripts/guard-public-ci.mjs --write-allowlist`:
+`scripts/guard-public-ci.allowlist.json` hashes the workflow steps.
 
 ## App icons
 
@@ -395,10 +392,8 @@ the right. A portrait-only orientation list does not stop the inner display goin
   Use `--safe-left` / `--safe-right`, never assume they match.
 - Preview: `?__preview=screens&surface=editor` at the sizes above.
 
-**Not done: the native build.** Filling the inner display needs the iOS 27.1 SDK or
-later. Apps built with an iOS 27 SDK must adopt the UIScene lifecycle, and the pinned
-`tao` 0.35.3 is reported to crash at launch there (tauri-apps/tao#1340). Upgrade Tauri
-and test on a Duo simulator before CI's Xcode moves to 27.
+The native build needs the iOS 27.1 SDK or later to fill the inner display: see
+[Building with Xcode 27](#building-with-xcode-27).
 
 ### Facing pages
 
