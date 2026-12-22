@@ -55,6 +55,14 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # UIScene lifecycle, required by the iOS 27 SDK. One scene only.
+        # TaoSceneDelegate is tao's (the crate under tauri). See docs/IOS.md.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default Configuration
+                UISceneDelegateClassName: TaoSceneDelegate
         CFBundleShortVersionString: 1.0.206
         CFBundleVersion: "1.0.206"
         NSMicrophoneUsageDescription: Dayspring uses the microphone to transcribe voice journal entries.

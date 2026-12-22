@@ -300,6 +300,32 @@ Sandbox IAP: iPhone Settings → App Store → Sandbox Account.
 | Build not in TestFlight | App Store Connect → Activity; check email for compliance questions |
 | Upload rejected (SDK too old) | Bump `runs-on:` to `macos-26` in `ios-release.yml` |
 
+## Building with Xcode 27
+
+The app builds with the iOS 27.3 SDK (Xcode 27.3) on tauri 2.13.1 / tao 0.38.0 / wry
+0.58.2. In the iOS 27.3 simulator it launches on iPhone Duo, iPhone 17 and iPad, and on
+the Duo it keeps running through every pose.
+
+- **tauri 2.13 is the floor.** 2.11 does not compile with Xcode 27.3 (its Swift build
+  step fails). 2.12 is on tao 0.37, which loses a `dayspring://` URL that *launches* the
+  app; `initDeepLinkAuth` needs it. Fixed in tao 0.38 (tauri-apps/tao#1376).
+- **UIScene.** The iOS 27 SDK requires the scene lifecycle. `UIApplicationSceneManifest`
+  names tao's `TaoSceneDelegate`, with multiple scenes off. It lives in `project.yml` and
+  `Info.ios.plist`, and `ios-postinit.sh` re-asserts it. The app also launched without it
+  on iOS 27.3, but others report a launch abort (tauri-apps/tauri#15719), so keep it.
+- **Release builds need Rust's `llvm-tools`** (`rustup component add llvm-tools`).
+  Xcode 27 hides Swift entry points that are not `public`, and `tauri-plugin-purchases`
+  0.2.1 has one. `swift-rs` repairs it only when `llvm-tools` is installed; without it,
+  expect a link error for `_init_plugin_purchases`.
+
+**CI is still on Xcode 26.6**, the default on `macos-latest` (checked 2026-12-21). That
+label moves by itself, so pin it. To ship an iOS 27 SDK build, in `ios-release.yml`:
+
+1. Set `runs-on: xcode-27` and select an exact version, e.g.
+   `sudo xcode-select -s /Applications/Xcode_27.3.app` (the image's default is 27.1).
+2. Add `components: llvm-tools` to the Rust step.
+3. Update `scripts/guard-public-ci.allowlist.json`, which hashes the workflow steps.
+
 ## App icons
 
 The mark is a sunrise (amber `#e0a64e`) — `src-tauri/icon-appstore.svg`, rasterised to
