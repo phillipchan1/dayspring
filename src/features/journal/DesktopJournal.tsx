@@ -1,5 +1,6 @@
 import { isTauri, MAC_TRAFFIC_INSET } from '@/lib/platform'
-import { useMediaQuery, useRailIconsOnly } from '@/hooks/useMediaQuery'
+import { useKeyboardRoom } from '@/hooks/useKeyboard'
+import { useIsMobile, useMediaQuery, useRailIconsOnly } from '@/hooks/useMediaQuery'
 import { Rail } from './Rail'
 import { StatusCluster } from './StatusCluster'
 import { WritingControls } from './WritingControls'
@@ -53,6 +54,8 @@ export function useWideFrame(props: JournalViewProps): JournalFrameParts {
   // An iPad without a trackpad. Same test the touch chrome uses (global.css).
   const touch = useMediaQuery('(pointer: coarse)')
   const railIconsOnly = useRailIconsOnly()
+  // Both layouts' hooks run; only the one being drawn needs the room.
+  const footRoom = useKeyboardRoom(touch && !useIsMobile())
   const activeEntry = entries.find((e) => e.id === activeId)
   const topbarLabel = bulkActive
     ? `${bulkCount} entries selected`
@@ -71,6 +74,7 @@ export function useWideFrame(props: JournalViewProps): JournalFrameParts {
 
   return {
     canvasTaken,
+    footRoom: canvasTaken ? 0 : footRoom,
     rail: focused ? null : (
       <Rail
         onNew={onNew}

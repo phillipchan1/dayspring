@@ -715,8 +715,8 @@
   animation: command-dock-in 180ms ease;
 }
 .command-toolbar--docked .command-toolbar__row {
+  /* No home-indicator inset: this only ever sits on top of the keyboard. */
   padding: 0.45rem 0.75rem;
-  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
 }
 @keyframes command-dock-in {
   from { transform: translateY(8px); opacity: 0; }

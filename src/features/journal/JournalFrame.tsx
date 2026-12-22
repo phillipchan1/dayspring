@@ -19,6 +19,8 @@ export interface JournalFrameParts {
   padding: string
   writePadTop: string
   writePadBottom: string
+  /** Kept clear at the foot of the page, for a keyboard lying over it. */
+  footRoom?: number
 }
 
 /**
@@ -36,11 +38,11 @@ export interface JournalFrameParts {
  * `JournalFrame.test.ts` folds and unfolds it and checks.
  */
 export function JournalFrame({ parts, children }: { parts: JournalFrameParts; children: ReactNode }) {
-  const { shell, rail, header, foot, floating, canvasTaken, contentRef, padding, writePadTop, writePadBottom } = parts
+  const { shell, rail, header, foot, floating, canvasTaken, contentRef, padding, writePadTop, writePadBottom, footRoom = 0 } = parts
   return (
     <div className="app-shell" {...shell}>
       {rail}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingBottom: footRoom }}>
         {header}
         <div
           className={`journal-canvas${canvasTaken ? ' journal-canvas--reflections' : ''}`}

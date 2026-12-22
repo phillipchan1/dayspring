@@ -77,6 +77,21 @@ describe('useSettle', () => {
     unmount()
   })
 
+  it('holds still under a finger on the command bar, and wakes once the tap lands', async () => {
+    const { out, unmount } = mount()
+    const bar = document.createElement('div')
+    bar.className = 'command-toolbar'
+    const done = document.createElement('button')
+    bar.append(done)
+    document.body.append(bar)
+    await write(out.settle)
+    done.dispatchEvent(pointer('pointerdown', {}, 'touch'))
+    expect(settled()).toBe(true)
+    done.click()
+    expect(settled()).toBe(false)
+    unmount()
+  })
+
   it('wakes on a tap beside the page, not on a tap in the words', async () => {
     const { out, unmount } = mount()
     const words = document.createElement('div')
