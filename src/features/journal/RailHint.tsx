@@ -42,12 +42,16 @@ export function RailHint({ label, subline, shortcut, active, children }: Props) 
       <div
         ref={wrapRef}
         className="rail-hint-wrap"
-        onMouseEnter={() => {
+        // A tap also fires "enter" and takes focus, and nothing then hides the
+        // hint, so it would sit over the page. Real hover and keyboard only.
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'touch') return
           syncPosition()
           setVisible(true)
         }}
-        onMouseLeave={() => setVisible(false)}
-        onFocusCapture={() => {
+        onPointerLeave={() => setVisible(false)}
+        onFocusCapture={(e) => {
+          if (!e.target.matches(':focus-visible')) return
           syncPosition()
           setVisible(true)
         }}
