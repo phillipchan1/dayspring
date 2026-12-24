@@ -397,9 +397,14 @@ The native build needs the iOS 27.1 SDK or later to fill the inner display: see
 
 ### Facing pages
 
-Opened wide, Pages puts the wall left of the fold and the open page right of it
-(`useFacingPages`, `data-facing` on `.pg`). Reading only: Write still takes the
-whole screen. The app cannot ask WebKit about the hinge, so this goes by shape
-(landscape touch screen, 900-999 wide, 600 or taller) and assumes the fold is the
-middle of the
+Opened wide, Pages is a book: the wall and its tools left of the fold, a page
+from top to bottom right of it (`useFacingPages`, `data-facing` on `.pg`). There
+is always a page on the right. Until one is tapped it is the newest with words on
+it, which is not a visit: it is not in the history, and folding shut returns to
+the list. Reading only: Write still takes the whole screen. Ascent, Lamp and
+Altar set their masthead across the fold (`.room-head` in global.css), and the
+floating appearance button stays off everything but the writing page.
+
+The app cannot ask WebKit about the hinge, so this goes by shape (landscape touch
+screen, 900-999 wide, 600 or taller) and assumes the fold is the middle of the
 screen. UIKit reports the hinge's angle (`UIHinge`) but not its position.

@@ -126,6 +126,8 @@ interface Props {
    * the screen with the keyboard below it rather than across it.
    */
   narrow: boolean
+  /** The wall keeps one distance here, so there is no slider to offer. */
+  fixedStand?: boolean
   /** VOLUMES: Pages | Volumes, when volumes exist. `on` = on the shelf or in a volume. */
   shelf?: { on: boolean; onPages: () => void; onVolumes: () => void } | undefined
   standLabel: string
@@ -207,6 +209,7 @@ export function LookFor({
   zoom,
   onZoom,
   narrow,
+  fixedStand = false,
   standLabel,
   reading,
   onReading,
@@ -641,7 +644,7 @@ export function LookFor({
             </button>
           </div>
         ) : null}
-        {narrow || reading !== 'order' ? null : (
+        {narrow || fixedStand || reading !== 'order' ? null : (
           <label className="pg-stand">
             <span className="pg-stand__where">{standLabel}</span>
             <input

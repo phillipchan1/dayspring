@@ -71,6 +71,7 @@ function Pages({ open }: { open: boolean }) {
   const { settings, update } = useSettings()
   const [spreadId, setSpreadId] = useState<string | null>(open ? MOCK_ENTRIES[1]!.id : null)
   const [subjectKey, setSubjectKey] = useState<string | null>(null)
+  const [volumeAt, setVolumeAt] = useState<number | null>(null)
   return (
     <PagesView
       entries={MOCK_ENTRIES}
@@ -83,9 +84,13 @@ function Pages({ open }: { open: boolean }) {
       onClearAsked={noop}
       spreadId={spreadId}
       onSpread={setSpreadId}
-      volumeAt={null}
+      volumeAt={volumeAt}
       volumeFrom={null}
-      onVolumeAt={noop}
+      // As JournalScreen does: going to the shelf or a volume closes the page.
+      onVolumeAt={(next) => {
+        setVolumeAt(next)
+        setSpreadId(null)
+      }}
       onOpenEntry={noop}
       onNew={noop}
       onEntryMenuAction={noop}

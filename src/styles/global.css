@@ -2745,6 +2745,45 @@ textarea,
 .room-head__what {
   margin-top: 0.5rem;
 }
+/*
+ * An iPhone Duo opened wide (FACING_PAGES_QUERY): the title on the page left of
+ * the fold, what it says on the page right of it. Stacked, the masthead took
+ * two fifths of a short screen before the room began.
+ */
+@media (pointer: coarse) and (orientation: landscape) and (min-width: 900px) and (max-width: 999px) and (min-height: 600px) {
+  .room-head {
+    display: grid;
+    /* Measured from the right, so the seam is the fold, whatever the rail's
+       width: half the screen, less the status strip and the frame's margin. */
+    grid-template-columns: minmax(0, 1fr) calc(50vw - var(--safe-right) - var(--frame-pad) - 1.25rem);
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+  .room-head__eyebrow,
+  .room-head__title {
+    grid-column: 1;
+  }
+  .room-head__title {
+    grid-row: 2 / span 2;
+  }
+  .room-head__dek,
+  .room-head__light {
+    grid-column: 2;
+  }
+  .room-head__dek {
+    grid-row: 2;
+    margin-top: 0.75rem;
+  }
+  .room-head__light {
+    grid-row: 3;
+    margin-top: 0.6rem;
+  }
+  .room-head__how,
+  .room-head__when,
+  .room-head__what {
+    grid-column: 1 / -1;
+  }
+}
 /* The room's picture, under the masthead. */
 .room-stage {
   margin-top: 2.1rem;
@@ -4565,7 +4604,10 @@ html[data-chapter-pane] .focus-controls--docked {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
+  /* Clear of an iPhone Duo's status strip, which runs down the right-hand side
+     when it is open and sat on top of the close button. */
+  padding: max(1.25rem, var(--safe-top)) max(1.25rem, var(--safe-right))
+    max(1.25rem, var(--safe-bottom)) max(1.25rem, var(--safe-left));
 }
 
 .settings-modal {
@@ -4579,7 +4621,9 @@ html[data-chapter-pane] .focus-controls--docked {
      desktop window from stretching the controls past usefulness. */
   width: clamp(min(94vw, 56rem), 78vw, 72rem);
   /* Tall enough that a landscape iPad (~834pt) doesn't cut its list off. */
+  max-width: 100%;
   height: min(88dvh, 56rem);
+  max-height: 100%;
   border-radius: 18px;
   /* A Mac dialog: a short fade and settle in, a quicker fade and shrink out
      (see "Presence" above). Utility motion, so the platform's pace. */

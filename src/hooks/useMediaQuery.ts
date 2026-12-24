@@ -65,6 +65,13 @@ export function useFacingPages(): boolean {
   return useMediaQuery(FACING_PAGES_QUERY)
 }
 
+/** An iPhone Duo open, held either way: wide as above, or upright (669 x 951, narrower than any iPad). */
+export function useDuoOpen(): boolean {
+  return useMediaQuery(
+    `${FACING_PAGES_QUERY}, (pointer: coarse) and (orientation: portrait) and (min-width: 640px) and (max-width: 700px)`,
+  )
+}
+
 /**
  * Touch-primary device — phone, or tablet without a fine pointer. With a Magic
  * Keyboard trackpad the pointer becomes fine, so iPad then behaves like desktop.

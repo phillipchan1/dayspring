@@ -1,6 +1,6 @@
 import { isTauri, MAC_TRAFFIC_INSET } from '@/lib/platform'
 import { useKeyboardRoom } from '@/hooks/useKeyboard'
-import { useIsMobile, useMediaQuery, useRailIconsOnly } from '@/hooks/useMediaQuery'
+import { useDuoOpen, useIsMobile, useMediaQuery, useRailIconsOnly } from '@/hooks/useMediaQuery'
 import { Rail } from './Rail'
 import { StatusCluster } from './StatusCluster'
 import { WritingControls } from './WritingControls'
@@ -54,6 +54,7 @@ export function useWideFrame(props: JournalViewProps): JournalFrameParts {
   // An iPad without a trackpad. Same test the touch chrome uses (global.css).
   const touch = useMediaQuery('(pointer: coarse)')
   const railIconsOnly = useRailIconsOnly()
+  const duoOpen = useDuoOpen()
   // Both layouts' hooks run; only the one being drawn needs the room.
   const footRoom = useKeyboardRoom(touch && !useIsMobile())
   const activeEntry = entries.find((e) => e.id === activeId)
@@ -147,7 +148,9 @@ export function useWideFrame(props: JournalViewProps): JournalFrameParts {
      * is where a finger already finds the appearance toggle. A pointer keeps
      * the top bar and ⌘⏎.
      */
-    floating: (
+    // On an open iPhone Duo it sat on top of the room's own content, and
+    // Settings has the same choice. The writing page keeps it.
+    floating: canvasTaken && duoOpen ? null : (
       <WritingControls
         settings={settings}
         update={updateSettings}

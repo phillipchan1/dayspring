@@ -4786,8 +4786,8 @@ button.pg__sense-q:hover {
 /*
  * ── Facing pages: an iPhone Duo opened wide ────────────────────────────────
  *
- * The wall on the left of the fold and the open page on the right, so a page is
- * a thing you can hold next to where it came from. Reading only: writing takes
+ * A book. Left of the fold, the archive with its tools above it; right of the
+ * fold, a page from top to bottom with its own bar. Reading only: writing takes
  * the whole screen, with nothing beside it.
  *
  * The fold is the middle of the SCREEN, not of this surface, which starts after
@@ -4795,19 +4795,35 @@ button.pg__sense-q:hover {
  */
 .pg[data-facing='true'] {
   --pg-leaf: calc(50vw - var(--safe-right));
+  position: relative;
+  padding-inline-end: calc(var(--pg-leaf) + var(--safe-right));
 }
-.pg[data-facing='true'] .pg__wall-wrap {
-  align-self: flex-start;
-  inline-size: calc(100% - var(--pg-leaf));
-  pointer-events: auto;
-  /* The clip above hides the wall behind a page. Here it cut the top edge off
-     the outlined card. */
-  clip-path: none;
+/* So the page is placed against the whole surface and starts at its top. */
+.pg[data-facing='true'] .pg__body {
+  position: static;
 }
 .pg[data-facing='true'] .pg-read1 {
-  inset-inline-start: auto;
+  inset-inline: auto var(--safe-right);
   inline-size: var(--pg-leaf);
   border-inline-start: 1px solid var(--border-subtle);
+}
+.pg[data-facing='true'] .pg-read1 .pg__through {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: var(--frame-bar-top) var(--read-gutter) var(--frame-bar-floor) 0.75rem;
+  background: var(--bg);
+}
+.pg[data-facing='true'] .pg__write {
+  margin-inline-start: 0;
+}
+.pg[data-facing='true'] .pg__through-nav {
+  margin-inline-start: auto;
+}
+.pg[data-facing='true'] .pg-read1__page {
+  padding-block-start: 1.5rem;
 }
 .pg[data-facing='true'] .pg__grid {
   padding-left: 0.75rem;
