@@ -171,7 +171,7 @@ const gutterTheme = EditorView.theme({
   /*
    * No hover, no `+` — on a phone and on an iPad alike.
    *
-   * This was `max-width: 767px`, which is a question about how wide the window
+   * This was `max-width: 639px`, which is a question about how wide the window
    * is, and the `+` is not a question about width. It is revealed by hovering,
    * so a device that cannot hover cannot reveal it, and what was left on the
    * iPad was an invisible 22px target sitting in the gutter — exactly where a

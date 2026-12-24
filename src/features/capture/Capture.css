@@ -68,6 +68,7 @@
   padding-bottom: env(safe-area-inset-bottom);
   box-shadow: 0 -10px 36px -14px rgba(40, 24, 8, 0.5);
   animation: ds-sheet-rise var(--dur-sheet) var(--ease-ios);
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 .command-popover--sheet[data-state='closing'] {
   animation: ds-sheet-fall var(--dur-exit) var(--ease-exit) forwards;
@@ -679,7 +680,9 @@
    mouse/hardware-keyboard users. */
 
 .command-toolbar {
-  margin: 0 -1rem -1.25rem;
+  /* No negative bottom margin: the writing column has no padding under it to
+     cancel, and pulling the bar down put its labels behind the keyboard. */
+  margin: 0 -1rem;
   background: var(--bg);
   border-top: 1px solid var(--border-subtle);
 }
@@ -701,6 +704,7 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 .command-toolbar--docked {
   pointer-events: auto;
@@ -711,8 +715,8 @@
   animation: command-dock-in 180ms ease;
 }
 .command-toolbar--docked .command-toolbar__row {
+  /* No home-indicator inset: this only ever sits on top of the keyboard. */
   padding: 0.45rem 0.75rem;
-  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
 }
 @keyframes command-dock-in {
   from { transform: translateY(8px); opacity: 0; }

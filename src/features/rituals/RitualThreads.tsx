@@ -222,7 +222,7 @@ function ThreadPush({
   children: React.ReactNode
 }) {
   const touch = useMediaQuery('(pointer: coarse)')
-  const pushes = useMediaQuery('(max-width: 767px), (pointer: coarse)')
+  const pushes = useMediaQuery('(max-width: 639px), (pointer: coarse)')
   const back = useEdgeSwipeBack({ onBack, enabled: touch })
   /*
    * The back control pops the way the swipe does where views push: the page

@@ -335,7 +335,7 @@
    Rises from the bottom edge, stops a little below the status bar, and keeps
    Next / Done above the home indicator where a thumb is. Mac and iPad keep
    the card. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .firstlight {
     place-items: stretch;
     padding: calc(env(safe-area-inset-top, 0px) + 10px) 0 0;

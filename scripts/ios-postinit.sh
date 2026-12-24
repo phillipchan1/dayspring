@@ -54,6 +54,19 @@ plist_set_string NSCameraUsageDescription "Dayspring uses the camera to scan han
 plist_set_string NSPhotoLibraryUsageDescription "Dayspring lets you attach photos from your library to journal entries."
 plist_set_string NSLocationWhenInUseUsageDescription "Dayspring can remember where you were writing — the place and the weather — so a page can bring a morning back. You can turn this off."
 
+# UIScene lifecycle, required by the iOS 27 SDK. TaoSceneDelegate is tao's
+# class. One scene only: a second would open with no webview in it.
+/usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest" "$PLIST" 2>/dev/null || true
+SCENE=":UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication"
+/usr/libexec/PlistBuddy \
+  -c "Add :UIApplicationSceneManifest dict" \
+  -c "Add :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes bool false" \
+  -c "Add :UIApplicationSceneManifest:UISceneConfigurations dict" \
+  -c "Add ${SCENE} array" \
+  -c "Add ${SCENE}:0 dict" \
+  -c "Add ${SCENE}:0:UISceneConfigurationName string 'Default Configuration'" \
+  -c "Add ${SCENE}:0:UISceneDelegateClassName string TaoSceneDelegate" "$PLIST"
+
 # dayspring:// — how Google OAuth returns from Safari into the app.
 /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$PLIST"
@@ -62,7 +75,7 @@ plist_set_string NSLocationWhenInUseUsageDescription "Dayspring can remember whe
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string dayspring" "$PLIST"
 
-# iPhone is portrait-only: landscape is 874pt wide, over useIsMobile()'s 767px
+# iPhone is portrait-only: landscape is 874pt wide, over useIsMobile()'s 639px
 # breakpoint, so the desktop rail-plus-two-panes layout would render on a
 # 874x402 phone screen. iPad is wide enough for that layout by design.
 /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" 2>/dev/null || true

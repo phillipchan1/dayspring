@@ -38,7 +38,7 @@ type Platform = Props['platform']
 /**
  * The device, per platform. `app` is the viewport the app lays out against, in
  * points — 420 wide on a phone, so line breaks and touch targets are a real
- * phone's; 1024 on iPad, past the 767px switch, so the iPad gets its
+ * phone's; 1024 on iPad, past the 639px switch, so the iPad gets its
  * three-column shell. Its height is a real screen's, less the status bar; the
  * frame's foot cuts the device off well before it ends.
  *
@@ -461,7 +461,7 @@ function Quote({ shot, sunAt }: { shot: Shot; sunAt: number }) {
  * The cross-device composite — the one shot that is not a single card.
  *
  * Both panes are real layouts, not mock-ups: which one you get is decided purely
- * by the iframe's width against `useIsMobile()`'s 767px breakpoint. The desktop
+ * by the iframe's width against `useIsMobile()`'s 639px breakpoint. The desktop
  * pane is deliberately the larger of the two and the phone overlaps its lower
  * corner, which is the conventional way to read "the same thing, in both places"
  * at a glance. Legibility is not the job here — recognition is; the caption

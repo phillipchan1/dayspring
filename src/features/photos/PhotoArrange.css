@@ -17,6 +17,7 @@
   animation: photo-viewer-in 180ms ease both;
   -webkit-user-select: none;
   user-select: none;
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 
 .photo-arrange__top {
@@ -204,7 +205,7 @@
   font-weight: 300;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .photo-arrange__grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;

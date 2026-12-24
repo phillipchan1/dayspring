@@ -300,6 +300,29 @@ Sandbox IAP: iPhone Settings → App Store → Sandbox Account.
 | Build not in TestFlight | App Store Connect → Activity; check email for compliance questions |
 | Upload rejected (SDK too old) | Bump `runs-on:` to `macos-26` in `ios-release.yml` |
 
+## Building with Xcode 27
+
+The app builds with the iOS 27.3 SDK (Xcode 27.3) on tauri 2.13.1 / tao 0.38.0 / wry
+0.58.2. In the iOS 27.3 simulator it launches on iPhone Duo, iPhone 17 and iPad, and on
+the Duo it keeps running through every pose.
+
+- **tauri 2.13 is the floor.** 2.11 does not compile with Xcode 27.3 (its Swift build
+  step fails). 2.12 is on tao 0.37, which loses a `dayspring://` URL that *launches* the
+  app; `initDeepLinkAuth` needs it. Fixed in tao 0.38 (tauri-apps/tao#1376).
+- **UIScene.** The iOS 27 SDK requires the scene lifecycle. `UIApplicationSceneManifest`
+  names tao's `TaoSceneDelegate`, with multiple scenes off. It lives in `project.yml` and
+  `Info.ios.plist`, and `ios-postinit.sh` re-asserts it. The app also launched without it
+  on iOS 27.3, but others report a launch abort (tauri-apps/tauri#15719), so keep it.
+- **Release builds need Rust's `llvm-tools`** (`rustup component add llvm-tools`).
+  Xcode 27 hides Swift entry points that are not `public`, and `tauri-plugin-purchases`
+  0.2.1 has one. `swift-rs` repairs it only when `llvm-tools` is installed; without it,
+  expect a link error for `_init_plugin_purchases`.
+
+**CI is pinned** to the `xcode-27` runner with Xcode 27.3 selected in `ios-release.yml`,
+because `macos-latest` changes Xcode by itself. When moving it, change the
+`select-xcode` step, then run `node scripts/guard-public-ci.mjs --write-allowlist`:
+`scripts/guard-public-ci.allowlist.json` hashes the workflow steps.
+
 ## App icons
 
 The mark is a sunrise (amber `#e0a64e`) — `src-tauri/icon-appstore.svg`, rasterised to
@@ -349,3 +372,39 @@ purchase, but only if we never steer users off-platform to buy:
 - [ ] A Stripe subscriber signing in on iPhone is entitled with no paywall shown
 - [ ] An Apple subscriber on web/desktop sees "manage in App Store", never the Stripe portal
 - [ ] `/api/stripe/checkout` returns 409 `managed_by_apple` for an Apple-billed account
+
+## iPhone Duo
+
+| Pose | Points | Safe area (top / right / bottom / left) | Layout |
+|---|---|---|---|
+| Closed | 466 × 678 | 0 / 84 / 34 / 0 | Phone: tab bar, one column |
+| Open, wide | 951 × 669 | 0 / 84 / 34 / 0 | Rail |
+| Open, upright | 669 × 951 | 82 / 0 / 34 / 0 | Rail, icons only; room controls under the title |
+
+Measured on the iPhone Duo simulator (iOS 27.3, SDK 27.3) in a bare WKWebView app, not in
+the Tauri build. Half-folded reports the same as open. Turned either way, the strip stays on
+the right. A portrait-only orientation list does not stop the inner display going wide.
+
+- The phone/rail line is **639px**, in `useIsMobile()` and every matching media query.
+- Folding must never remount the editor. `JournalFrame` is one tree for both layouts,
+  and `JournalFrame.test.ts` folds it to check.
+- The status bar and camera can sit down one side, so left and right insets differ.
+  Use `--safe-left` / `--safe-right`, never assume they match.
+- Preview: `?__preview=screens&surface=editor` at the sizes above.
+
+The native build needs the iOS 27.1 SDK or later to fill the inner display: see
+[Building with Xcode 27](#building-with-xcode-27).
+
+### Facing pages
+
+Opened wide, Pages is a book: the wall and its tools left of the fold, a page
+from top to bottom right of it (`useFacingPages`, `data-facing` on `.pg`). There
+is always a page on the right. Until one is tapped it is the newest with words on
+it, which is not a visit: it is not in the history, and folding shut returns to
+the list. Reading only: Write still takes the whole screen. Ascent, Lamp and
+Altar set their masthead across the fold (`.room-head` in global.css), and the
+floating appearance button stays off everything but the writing page.
+
+The app cannot ask WebKit about the hinge, so this goes by shape (landscape touch
+screen, 900-999 wide, 600 or taller) and assumes the fold is the middle of the
+screen. UIKit reports the hinge's angle (`UIHinge`) but not its position.

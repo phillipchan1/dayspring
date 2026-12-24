@@ -7,8 +7,8 @@
  * These are shaped differently from the iPhone shots on purpose. There, a whole
  * screen is unreadable at gallery-thumbnail size, so each frame is one component
  * with the chrome stripped. On iPad the chrome *is* the story: `useIsMobile()` is
- * `(max-width: 767px)` and the boundary is deliberately 767 rather than 768 so
- * that iPad portrait gets the three-column shell — rail, entries, canvas — which
+ * `(max-width: 639px)`, well under any iPad, so
+ * iPad portrait gets the three-column shell — rail, entries, canvas — which
  * is the fullest version of the app. So an iPad shot shows the real shell with
  * the surface live in the canvas.
  */
@@ -26,7 +26,7 @@ import type { Shot } from './shots'
 import { PagesShot } from './surfaces'
 
 /**
- * The app viewport inside the iPad, in CSS points. Comfortably past the 767px
+ * The app viewport inside the iPad, in CSS points. Comfortably past the 639px
  * breakpoint for the three-column shell; as tall as a 13" screen less its status
  * bar, near enough — the frame's foot cuts the device off well before it ends.
  */

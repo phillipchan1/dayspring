@@ -89,79 +89,85 @@
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "checkout",
-      "sha256": "f8248bac9b2a5d2897925edd90d948b4eb99bf63a59eeacf8ae055e34ba5f0c0"
+      "sha256": "308a475dd3b5238a1383de2c01ae75c14d6b62d20bf26bd74993be441007a9d9"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "guard-workers-url",
-      "sha256": "2fe10e11ef0152a74565571bfd2cdae8a2da979b230ac771a42565d9f1826bcd"
+      "sha256": "1bd650f0763b97dcabf2863cbc578af715483f4b52f74b51d5120707df6a66fd"
+    },
+    {
+      "file": "ios-release.yml",
+      "job": "testflight",
+      "id": "select-xcode",
+      "sha256": "9195cfe3b53e1e3135e8039e312715161e3ae0ff046889040cda1de06f31243e"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "setup-node",
-      "sha256": "1aacd13f9fedd56782defa5bbc07a6d2a73cd976a604c8ebc402d71093c1bf43"
+      "sha256": "8a8130a52a34cbe1b0f6a3af10f1a0c79a3e0b062725c413ebf244d8e26406f1"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "setup-rust",
-      "sha256": "483aa69b685315093dd2825135ac2363af99986882ff5c21ad3ebf925c877625"
+      "sha256": "f44256c94939d1e7c20bee8c0097215cfde2d312895fc5c8ccc143c50e8b2e2c"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "cache-rust",
-      "sha256": "dc85cec947cd1a2ff3fec1ec347be04108b925d643d9925524e8e5c9de4124af"
+      "sha256": "fdf5ba08e3d8de1977906cb3503dc687c143a5a39ba8865670dfb377f5bd8edb"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "install",
-      "sha256": "8568bb895a619f928d69002137c1c00c361131f19cea86beca8b9b01f382368b"
+      "sha256": "54bdbe52de9e9ea0ecfe7c1a7795e0926df0d36c3753a2a63990a9672b4f1fe5"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "version",
-      "sha256": "0646350d33a86ed1b9ebb1e80665c1a2dbf0614043afb7b53cfd83d10c0fa6d7"
+      "sha256": "956b071a03accd0de05cec8065a0f8524f381306fc85491fede00ed18833c4ff"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "appstore-key",
-      "sha256": "3a67ece7b96004dc40d2df69ac6ee89cdd42b9fa9f64efaf227c48baf7979bef"
+      "sha256": "0b1a2791ce852d9ef500fbc7bdfeea6a39fe69af416ef3da84c48de24292484f"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "asc-auth",
-      "sha256": "340509aa157f9c6cff259ad760ac75dd5e76b2a19023d879fd2075e30e567a0c"
+      "sha256": "d0de91c69945cad6f12adfc72f675b0508b66aaab20a862bf020fef5ef3cea15"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "build-number",
-      "sha256": "b2ce4f3b896a413070a7a16c8e90d9646ee0456f8cdff1f13356d33e95f076c7"
+      "sha256": "016cd95e5063a3b9d03300189a222e74ede46d9c27297651b90ae0ad14e1303f"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "ios-init",
-      "sha256": "d4dc19f25f534cfc10f8c7f5e485f7b6a92e216a68dfef213a4219c1fad363fd"
+      "sha256": "b01afab982e83b73a4457c1c3bb8f0409488eb87493932b89ad82abb85d5d352"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "build-ipa",
-      "sha256": "4c531706146b0a07b48c55bfcf66d73b203f7c937c7aae434f81ee075620d713"
+      "sha256": "d3f7055d6e5b5a6ca15738715b6342e3a525d284bf00305e98f711f2aae79659"
     },
     {
       "file": "ios-release.yml",
       "job": "testflight",
       "id": "testflight",
-      "sha256": "8db7c2d10b33aaafebd9d401ec85e602ab5a215c5d8d51897590c13ff5ce4b00"
+      "sha256": "2a74afa368ed9d56fb5ea369c644f9bb703a91f876527a11f63b8fad3804ff4b"
     },
     {
       "file": "migrate-neon.yml",
@@ -389,7 +395,7 @@
       "file": "release.yml",
       "job": "release",
       "id": "publish",
-      "sha256": "6705117f8f2b1db80129c2230d99e2b9dca9414f85ef47b81929919a8f96ac34"
+      "sha256": "829c0472f8644dc1199ea8cfa2b8da45b9d80c70b0c7b25f91793ab8f4e3cafd"
     },
     {
       "file": "release.yml",
@@ -541,6 +547,7 @@
       "ids": [
         "checkout",
         "guard-workers-url",
+        "select-xcode",
         "setup-node",
         "setup-rust",
         "cache-rust",
@@ -553,7 +560,7 @@
         "build-ipa",
         "testflight"
       ],
-      "sha256": "d949fe10115b0b3cee4afdc0f70cf7e52efc146f4936ce1dc38a173cb6928f6b"
+      "sha256": "8697e57aaa7a3b8b0ae069b6c3fd7e3b3b4ca21b19a996e62590db3870d3d663"
     },
     {
       "file": "migrate-neon.yml",

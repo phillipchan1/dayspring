@@ -44,7 +44,10 @@ env:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    # Pinned, not macos-latest: filling the iPhone Duo's inner display needs the
+    # iOS 27 SDK, and the -latest label changes Xcode by itself. See docs/IOS.md
+    # § Building with Xcode 27.
+    runs-on: xcode-27
     timeout-minutes: 45
     concurrency:
       group: ios-testflight
@@ -85,6 +88,13 @@ jobs:
               sys.exit(1)
           PY
 
+      - id: select-xcode
+        name: Select Xcode 27.3
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
+
       - id: setup-node
         name: Set up Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -97,6 +107,8 @@ jobs:
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           targets: aarch64-apple-ios
+          # swift-rs needs it to link tauri-plugin-purchases under Xcode 27.
+          components: llvm-tools
 
       - id: cache-rust
         name: Cache Rust build

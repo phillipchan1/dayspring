@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 /** How far the pointer has to travel from where it rested before the frame comes back. */
 export const WAKE_DISTANCE_PX = 24
 
+/** The command bar, docked on the keyboard. */
+const DOCK = '.command-toolbar'
+
 /**
  * How far the writing canvas sits from the window's centre — half the rail,
  * whatever width the rail has. 0 when there is no canvas to measure.
@@ -92,19 +95,27 @@ export function useSettle(enabled: boolean, blockEsc: boolean): Settle {
     // A tap or click anywhere but the words: beside the page, or where the
     // rail was. On an iPad this is the way back.
     const onDown = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest('.cm-content')) return
+      if (e.target instanceof Element && e.target.closest(`.cm-content, ${DOCK}`)) return
       wake()
+    }
+    // The bar on the keyboard waits for the click: the frame coming back under
+    // a finger that is still down makes iOS drop the tap, so every button there
+    // took two.
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest(DOCK)) wake()
     }
     // The shift was measured for this window size.
     const onResize = () => wake()
     window.addEventListener('pointermove', onMove, { passive: true })
     window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('click', onClick)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onResize)
     detachRef.current = () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('click', onClick)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', onResize)
     }

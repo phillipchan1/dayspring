@@ -19,7 +19,7 @@
   animation: processingBannerIn 0.4s ease both;
 }
 /* Phone: clear the bottom nav bar (≈64px + home indicator) instead of covering it. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .processing-banner {
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }

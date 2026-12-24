@@ -151,7 +151,7 @@ export function SettingsPanel({
   }, [importSourceId, onClose, onImportSourceBack, closing])
 
   // Keyboard shortcuts are irrelevant on a touch phone (no hardware keys); the
-  // tab only earns its place on desktop and keyboard-equipped tablets. The 767px
+  // tab only earns its place on desktop and keyboard-equipped tablets. The 639px
   // boundary keeps it for iPad, which behaves like desktop here.
   const visibleTabs = isMobile ? TABS.filter((t) => t.id !== 'shortcuts') : TABS
   const active = visibleTabs.find((t) => t.id === tab) ?? visibleTabs[0]!

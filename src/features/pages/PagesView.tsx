@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useIsMobile } from '@/hooks/useMediaQuery'
+import { useFacingPages, useIsMobile } from '@/hooks/useMediaQuery'
 import { SurfaceLoader } from '@/components/SurfaceLoader'
 import { fetchAnniversarySenses, type AnniversarySense } from '@/lib/echoes'
 import { buildFacts } from './weather'
@@ -157,6 +157,9 @@ interface Props {
   updateSettings: (patch: Partial<Settings>) => void
 }
 
+/** A pinch does nothing to a wall that is standing beside a page. */
+const noZoom = () => {}
+
 /**
  * PAGES — the read surface.
  *
@@ -255,7 +258,7 @@ export function PagesView({
    * that is no longer there.
    */
   const [menu, setMenu] = useState<EntryMenuPhase>({ kind: 'closed' })
-  useEffect(() => setMenu({ kind: 'closed' }), [spreadId])
+
   /*
    * One zoom, and it belongs to the pointer.
    *
@@ -266,6 +269,7 @@ export function PagesView({
    * a preference that could no longer change anything.
    */
   const narrow = useIsMobile()
+  const facingPages = useFacingPages()
   const zoom = settings.pagesZoom
   const setZoom = (next: number) => updateSettings({ pagesZoom: clampZoom(next) })
 
@@ -454,31 +458,6 @@ export function PagesView({
    * honest end of the road, and the error is left on the console rather than
    * dropped on the floor.
    */
-  useEffect(() => {
-    setOpenMarkings([])
-    if (!spreadId) return
-    let alive = true
-    const load = (attempt: number) => {
-      void markingsForEntry(spreadId)
-        .then((m) => {
-          if (alive) setOpenMarkings(m)
-        })
-        .catch((err: unknown) => {
-          if (!alive) return
-          if (attempt === 0) {
-            setTimeout(() => {
-              if (alive) load(1)
-            }, 600)
-            return
-          }
-          console.warn('markings failed to load for', spreadId, err)
-        })
-    }
-    load(0)
-    return () => {
-      alive = false
-    }
-  }, [spreadId])
 
   /** The page being read, if one is open. */
   const openPage = useMemo(
@@ -807,6 +786,53 @@ export function PagesView({
     [wallEntries, lit],
   )
 
+  /*
+   * An iPhone Duo opened wide is a book: the archive on the left of the fold and
+   * a page on the right of it, both live. Only the wall does this. A volume or
+   * the shelf is a place of its own, and its page still opens over it.
+   *
+   * There is always a page on the right. Until one is chosen it is the newest
+   * with words on it, which is only what is lying open: not a visit, so it is
+   * not in the history and folding shut comes back to the list.
+   */
+  const facing =
+    facingPages && reading === 'order' && openVolume === null && !onShelf && shown.length > 0
+  const leaf = useMemo(
+    () => openPage ?? (facing ? (shown.find((e) => e.body_markdown.trim() !== '') ?? shown[0] ?? null) : null),
+    [openPage, facing, shown],
+  )
+  const leafId = leaf?.id ?? null
+  /** A page is over the wall, so the wall's own tools step aside. */
+  const wallCovered = openPage !== null && !facing
+
+  useEffect(() => {
+    setOpenMarkings([])
+    if (!leafId) return
+    let alive = true
+    const load = (attempt: number) => {
+      void markingsForEntry(leafId)
+        .then((m) => {
+          if (alive) setOpenMarkings(m)
+        })
+        .catch((err: unknown) => {
+          if (!alive) return
+          if (attempt === 0) {
+            setTimeout(() => {
+              if (alive) load(1)
+            }, 600)
+            return
+          }
+          console.warn('markings failed to load for', leafId, err)
+        })
+    }
+    load(0)
+    return () => {
+      alive = false
+    }
+  }, [leafId])
+
+  useEffect(() => setMenu({ kind: 'closed' }), [leafId])
+
   const facts = useMemo(() => buildFacts(shown.map((e) => e.created_at)), [shown])
 
   /**
@@ -873,13 +899,13 @@ export function PagesView({
    * is true whatever is lit and whatever arrangement the wall is in.
    */
   const within = useMemo(() => {
-    if (!spreadId) return null
+    if (!leafId) return null
     let list = shown
-    let at = list.findIndex((e) => e.id === spreadId)
+    let at = list.findIndex((e) => e.id === leafId)
     let inLit = true
     if (at < 0) {
       list = wallEntries
-      at = list.findIndex((e) => e.id === spreadId)
+      at = list.findIndex((e) => e.id === leafId)
       inLit = false
     }
     // Reached from somewhere off the wall entirely — a sense from an earlier
@@ -893,7 +919,7 @@ export function PagesView({
       newer: at > 0 ? list[at - 1]!.id : null,
       older: at < list.length - 1 ? list[at + 1]!.id : null,
     }
-  }, [spreadId, shown, wallEntries, anyLit])
+  }, [leafId, shown, wallEntries, anyLit])
 
   /**
    * The neighbouring pages themselves, for the reader's edges.
@@ -1101,7 +1127,7 @@ export function PagesView({
    * scroller, and the surface header goes away entirely.
    */
   const openReaderMenu = (x: number, y: number) => {
-    if (openPage) setMenu({ kind: 'menu', entry: openPage, x, y })
+    if (leaf) setMenu({ kind: 'menu', entry: leaf, x, y })
   }
 
   const onReaderMenuAction = (action: EntryMenuAction, entry: Entry) => {
@@ -1126,15 +1152,18 @@ export function PagesView({
   }
 
   const readerBar =
-    spreadId === null ? null : (
+    spreadId === null && !facing ? null : (
       <div className="pg__through">
+        {/* Facing the wall there is nothing to go back to: it is right there. */}
+        {facing ? null : (
         <button type="button" className="pg__back" onClick={() => onSpread(null)}>
           <BackChevron />
           {/* It says where it goes: a page opened from a volume closes back into it. */}
           {openVolume !== null ? 'The volume' : onShelf ? 'The shelf' : 'All entries'}
         </button>
+        )}
 
-        {chips.length > 0 ? (
+        {chips.length > 0 && !facing ? (
           <div className="pg__through-on">
             <LitChips
               chips={chips}
@@ -1171,11 +1200,11 @@ export function PagesView({
           rendered either way — a bar with no way back is the one thing worse
           than a bar with no Write.
         */}
-        {openPage ? (
+        {leaf ? (
         <button
           type="button"
           className="pg__write"
-          onClick={() => onOpenEntry(openPage.id)}
+          onClick={() => onOpenEntry(leaf.id)}
         >
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden>
             {/* A nib: the shoulders, the point, and the slit down it. */}
@@ -1208,7 +1237,7 @@ export function PagesView({
           THIS page sit together and the things that move along the archive
           stay at the far end.
         */}
-        {openPage ? (
+        {leaf ? (
           <button
             type="button"
             className="pg__more"
@@ -1303,11 +1332,15 @@ export function PagesView({
   const shelfShown = onShelf || (volumeShown !== undefined && volumeFrom !== 'wall')
 
   return (
-    <div className="pg" data-reading-page={openPage ? 'true' : undefined}>
+    <div
+      className="pg"
+      data-reading-page={wallCovered ? 'true' : undefined}
+      data-facing={facing ? 'true' : undefined}
+    >
       <div className="pg__head-wrap">
         <div className="pg__inner pg__inner--head">
 
-          {senses.length > 0 && !openPage ? (
+          {senses.length > 0 && !wallCovered ? (
             <div className="pg__senses">
               {senses.map((s) => (
                 <p className="pg__sense" key={s.id}>
@@ -1332,9 +1365,9 @@ export function PagesView({
 
           {/* The reader's bar, when there is a header for it to sit in. On a
               phone it travels with the page instead — see `readerBar`. */}
-          {narrow ? null : readerBar}
+          {narrow || facing ? null : readerBar}
 
-          {openPage ? null : (
+          {wallCovered ? null : (
           <div className="pg__head-tools">
             <LookFor
               kept={held}
@@ -1347,10 +1380,16 @@ export function PagesView({
               zoom={onShelf || openVolume !== null ? Math.min(zoom, SHELF_ZOOM / 2) : zoom}
               onZoom={onZoomAnywhere}
               narrow={narrow}
+              fixedStand={facing}
               standLabel={openVolume !== null ? 'a volume' : onShelf ? 'the shelf' : densityLabel(perScreen)}
               shelf={volumesOn && volumes.length > 0 ? { on: onShelf || openVolume !== null, onPages: toPages, onVolumes: toShelf } : undefined}
               reading={reading}
-              onReading={setReading}
+              onReading={(next) => {
+                // Only the wall keeps a page beside it. Left open, it would
+                // land on top of the arrangement just asked for.
+                if (openPage && next !== 'order') onSpread(null)
+                setReading(next)
+              }}
               chips={chips}
               onToggleSubject={addSubject}
               onToggleMarking={(key) => {
@@ -1413,7 +1452,7 @@ export function PagesView({
                 <span className="pg-aside__what">{aside.label}</span>
               </button>
             ) : null}
-            {!narrow && latest ? (
+            {!narrow && !facing && latest ? (
               <button
                 type="button"
                 className="pg-now"
@@ -1441,7 +1480,7 @@ export function PagesView({
           )}
 
           {/* On a phone the When is a row of its own, above the band it brackets. */}
-          {narrow && !openPage ? <div className="pg-when pg-when--row">{whenControl('row')}</div> : null}
+          {narrow && !wallCovered ? <div className="pg-when pg-when--row">{whenControl('row')}</div> : null}
 
           {/*
             The stretch — the archive's months, and a way to bracket them.
@@ -1450,13 +1489,13 @@ export function PagesView({
             things you are looking FOR: it is WHEN, and it changes what every
             option in that sheet is counted over.
           */}
-          {openPage ? null : (
+          {wallCovered ? null : (
             <Stretch
               entries={entries}
               months={months}
               span={openVolume !== null ? (volumeSpan ?? span) : span}
               onSpan={onStretchSpan}
-              periods={!narrow}
+              periods={!narrow && !facing}
               caption={`${facts.count.toLocaleString()} ${facts.count === 1 ? 'page' : 'pages'}`}
             />
           )}
@@ -1471,7 +1510,7 @@ export function PagesView({
             being able to see what your bracket is leaving out is what keeps the
             bracket from lying to you.
           */}
-          {subjects.length > 0 && !openPage ? (
+          {subjects.length > 0 && !wallCovered ? (
             <Chapter
               subjects={subjects}
               entries={entries}
@@ -1496,7 +1535,7 @@ export function PagesView({
             middle of the timeline now, where it annotates something instead of
             heading a table.
           */}
-          {anyLit && !openPage ? (
+          {anyLit && !wallCovered ? (
             <div className="pg__meta">
               <span className="pg__meta-b">
                 {litSentence({
@@ -1572,13 +1611,14 @@ export function PagesView({
           <PageWall
             entries={wallEntries}
             zoom={zoom}
-            onZoom={setZoom}
+            onZoom={facing ? noZoom : setZoom}
+            beside={facing}
             narrow={narrow}
             markQuotes={markQuotes}
             lit={onlyLit ? null : lit}
             match={match}
             facetIndex={facetIndex}
-            activeId={activeId}
+            activeId={facing ? leafId : activeId}
             // An echo is a page out of its own order. Interleaving one while the
             // wall is already rearranged — dimmed by a subject, or folded to a
             // single month — would make the arrangement impossible to read.
@@ -1588,7 +1628,7 @@ export function PagesView({
             // arranged, and that zoom is a persisted setting.
             onOpen={onSpread}
             returningId={spreadId ?? lastSpreadRef.current}
-            covered={openPage !== null}
+            covered={wallCovered}
             jumpTarget={wallJump}
             onDensity={setPerScreen}
             onEdit={onOpenEntry}
@@ -1658,11 +1698,12 @@ export function PagesView({
           />
         ) : null}
 
-        {openPage ? (
+        {leaf ? (
           <PageReader
-            bar={narrow ? readerBar : null}
-            entry={openPage}
-            markQuotes={markQuotes.get(openPage.id) ?? []}
+            bar={narrow || facing ? readerBar : null}
+            entry={leaf}
+            beside={facing}
+            markQuotes={markQuotes.get(leaf.id) ?? []}
             markings={openMarkings}
             match={match}
             firstLineTitle={settings.firstLineTitle}
@@ -1671,7 +1712,7 @@ export function PagesView({
             onBack={() => onSpread(null)}
             // A volume and the shelf are their own arrangements, with no wall
             // behind them to land on; the door is the wall's.
-            {...(openVolume === null && !onShelf ? { onAround: () => around(openPage.id) } : {})}
+            {...(openVolume === null && !onShelf ? { onAround: () => around(leaf.id) } : {})}
             leaves={settings.readerLeaves}
             arrival={readerArrival}
             newer={neighbours.newer}

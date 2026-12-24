@@ -259,6 +259,18 @@ export interface ZoomSpec {
  * open document. Existing readers keep the distance they already chose.
  */
 export const PAGES_ZOOM_DEFAULT = 0.6
+/**
+ * The wall while a page is open beside it, on half an iPhone Duo.
+ *
+ * At the writer's own distance that half holds a single card, which is a
+ * picture of the page they are already reading. This stands far enough back for
+ * two columns, camera strip included. Someone who reads the wall as rows keeps
+ * their rows. The setting itself is never touched.
+ */
+export function specBeside(zoom: number): ZoomSpec {
+  if (isRows(zoom)) return specForZoom(zoom)
+  return { ...specForZoom(ROWS_ZOOM), minWidth: 130, maxCols: 2 }
+}
 export const ZOOM_MIN = 0
 export const ZOOM_MAX = 1
 /** One press of ⌘= / ⌘−, and one notch of the slider. */

@@ -34,7 +34,7 @@ interface CommandToolbarProps {
  * Ritual used to be left out of this bar on the reasoning that it is a shape for
  * the whole page rather than a mid-sentence insert, and that `/` and `+` still
  * reached it. Neither is true on a phone: `lineMenu.ts` removes the `+` below
- * 767px precisely because this bar was supposed to name the same commands, and
+ * 639px precisely because this bar was supposed to name the same commands, and
  * the touch placeholder never mentions `/`. After the first word there was no
  * door at all — and the practices most likely to be wanted mid-entry are exactly
  * the ones the library files as "Need-based" (Lament, Discernment, Threshold).

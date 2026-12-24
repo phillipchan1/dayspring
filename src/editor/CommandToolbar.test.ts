@@ -46,7 +46,7 @@ describe('CommandToolbar', () => {
    * This used to assert the opposite — that Ritual stayed OFF this bar, on the
    * reasoning that it is a shape for the whole page and `/` and `+` still
    * reached it. On a phone neither held: `lineMenu.ts` drops the `+` below
-   * 767px *because* this bar was supposed to name the same commands, and the
+   * 639px *because* this bar was supposed to name the same commands, and the
    * touch placeholder never mentions `/`. That left no door at all once the
    * writer had typed a word.
    */

@@ -1098,9 +1098,9 @@
 }
 
 /* ── responsive ─────────────────────────────────────────────────────────── */
-/* 767px, not 640 — this has to fire exactly when useIsMobile() swaps in
+/* 639px, not 640 — this has to fire exactly when useIsMobile() swaps in
    MobileJournal, which is what hides the shell's safe-area-padded header. */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .ascent-rail {
     width: 30px;
     flex: 0 0 30px;

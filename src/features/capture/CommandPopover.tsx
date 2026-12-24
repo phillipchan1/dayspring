@@ -234,21 +234,21 @@ export function CommandPopover({
   )
 
   return createPortal(
-    isMobile ? (
-      <>
-        {/* Dimmed peek of the entry behind the sheet — context stays visible,
-            tap it to dismiss. */}
+    // The sheet keeps its place whether or not there is a scrim before it, so a
+    // phone unfolded halfway through a prayer does not remount the field.
+    <>
+      {/* Dimmed peek of the entry behind the sheet — context stays visible,
+          tap it to dismiss. */}
+      {isMobile ? (
         <div
           className="command-popover__scrim"
           data-state={exit.state}
           onClick={dismissFromScrim}
           aria-hidden
         />
-        {sheet}
-      </>
-    ) : (
-      sheet
-    ),
+      ) : null}
+      {sheet}
+    </>,
     document.body,
   )
 }

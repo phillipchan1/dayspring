@@ -286,6 +286,7 @@
   background: var(--bg-elevated);
   box-shadow: -18px 0 48px -24px rgba(0, 0, 0, 0.35);
   animation: chapter-pane-float-in 0.22s cubic-bezier(0.22, 0.68, 0.36, 1) both;
+  padding-right: var(--safe-right);
 }
 
 @keyframes chapter-pane-float-in {

@@ -45,7 +45,8 @@ import {
 } from './wallItems'
 import { pageExcerpt, type PageExcerpt } from './pageExcerpt'
 import { useWallMarquee } from './useWallMarquee'
-import { cardHeightFor, cardLinesFor, clampZoom, isRows, specForZoom, wheelZoomDelta } from './zoom'
+import { cardHeightFor, cardLinesFor, clampZoom, isRows, specBeside,
+  specForZoom, wheelZoomDelta } from './zoom'
 import {
   buildWallRows,
   chooseGrain,
@@ -135,6 +136,8 @@ interface Props {
    * itself until the page closes.
    */
   covered?: boolean | undefined
+  /** The open page is beside the wall rather than over it (iPhone Duo). */
+  beside?: boolean | undefined
   /** A density-band month the reader asked to see on the wall. */
   jumpTarget?: WallJumpTarget | null
   /** Double-click, or "Open to write" — leave for the editor. */
@@ -275,6 +278,7 @@ export function PageWall({
   onOpen,
   returningId,
   covered = false,
+  beside = false,
   jumpTarget,
   onEdit,
   onNew,
@@ -290,7 +294,10 @@ export function PageWall({
   // Memoized: it's a dependency of the column-measuring layout effect, and a
   // fresh object every render would tear down and rebuild the ResizeObserver on
   // every scroll frame.
-  const spec = useMemo(() => specForZoom(zoom, narrow), [zoom, narrow])
+  const spec = useMemo(
+    () => (beside ? specBeside(zoom) : specForZoom(zoom, narrow)),
+    [zoom, narrow, beside],
+  )
   /** One column's real width, so a card can hold a proportion rather than a height. */
   const [colWidth, setColWidth] = useState(0)
   /**
@@ -949,18 +956,34 @@ export function PageWall({
    * sight.
    */
   const landedRef = useRef<string | null>(null)
+  const [hereId, setHereId] = useState<string | null>(null)
+  /** Whether the page last open was beside the wall rather than over it. */
+  const wasBesideRef = useRef(false)
+  const besideShapeRef = useRef('')
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el || !measured) return
     const rowOf = (idx: number) => rowLayout?.itemPositions[idx]?.row ?? Math.floor(idx / cols)
-    if (!returningId || landedRef.current === returningId) return
+    // Beside a page the wall narrows as it opens and widens as it closes, which
+    // moves every card, so it finds the page again in each new shape. A wall
+    // that was only covered lands once and is left be.
+    if (covered) wasBesideRef.current = beside
+    const reshaping = beside || (wasBesideRef.current && hereId === returningId)
+    const shape = `${cols}|${rowHeight}`
+    const landing = reshaping ? `${returningId}|${shape}` : returningId
+    if (!returningId || landedRef.current === landing) return
     const idx = itemsRef.current.findIndex((it) => !it.seam && !it.echo && it.entry.id === returningId)
     if (idx < 0) return
-    landedRef.current = returningId
+    landedRef.current = landing
     const top = rowOf(idx) * rowHeight
-    if (top >= el.scrollTop && top + cardHeight <= el.scrollTop + el.clientHeight) return
+    // A card you tapped on a wall in plain sight must not jump from under your
+    // finger, so there most of it showing is enough.
+    const sameWall = beside && besideShapeRef.current === shape
+    besideShapeRef.current = beside ? shape : ''
+    const slack = sameWall ? cardHeight / 2 : 0
+    if (top >= el.scrollTop - slack && top + cardHeight <= el.scrollTop + el.clientHeight + slack) return
     el.scrollTop = Math.max(0, top - (el.clientHeight - cardHeight) / 3)
-  }, [measured, returningId, cols, rowHeight, cardHeight, rowLayout])
+  }, [measured, returningId, covered, beside, hereId, cols, rowHeight, cardHeight, rowLayout])
 
   /**
    * Where you were, said once.
@@ -970,7 +993,6 @@ export function PageWall({
    * moment and lets it go — the wall saying "you were here", not asking you
    * to hunt a grid of near-identical rectangles for the one you just left.
    */
-  const [hereId, setHereId] = useState<string | null>(null)
   const hereTimer = useRef<number | undefined>(undefined)
   const sayHere = useCallback((id: string) => {
     window.clearTimeout(hereTimer.current)

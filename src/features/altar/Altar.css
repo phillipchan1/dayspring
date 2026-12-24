@@ -368,6 +368,7 @@
   transition: transform var(--transition-slow);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  padding-right: var(--safe-right);
 }
 .altar-thread--open {
   transform: translateX(0);
@@ -698,7 +699,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   /* Phone: the thread panel takes (nearly) the whole screen — 48vw would leave
      an unusable 190px column. The 6vw sliver keeps the tap-to-close scrim. */
   .altar-thread {

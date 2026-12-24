@@ -23,6 +23,13 @@
   transform: translateY(2px);
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
+/* An open iPhone Duo: the row is wide enough to run under the floating controls
+   in the corner, which are finger-sized here, so it sits above them. */
+@media (pointer: coarse) and (min-width: 640px) and (max-width: 1059px) {
+  .ritual-shelf {
+    padding-bottom: calc(max(1.25rem, var(--safe-bottom)) + 4rem);
+  }
+}
 .ritual-shelf[data-visible='true'] {
   opacity: 1;
   pointer-events: auto;
@@ -73,7 +80,7 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
-@media (max-width: 767px) {
+@media (max-width: 639px) {
   .ritual-shelf { padding: 1rem 1.2rem calc(env(safe-area-inset-bottom, 0px) + 1.4rem); gap: 0.35rem 1rem; }
   /* On a phone the trial / signed-out pill floats just above the tab bar —
      right where the shelf sits. Lift the shelf clear of it rather than let
